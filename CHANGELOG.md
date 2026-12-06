@@ -4,6 +4,12 @@ All notable project changes are documented here. The project follows Keep a Chan
 
 ## Unreleased
 
+### Broad daily history — 2026-12-06
+
+- New daily-bars dataset type for six providers (Binance Vision, Kraken, Tiingo, HistData, EIA, World Bank), one Silver schema with `known_at`, resumable immutable Bronze, and `python -m tb.ingest.daily_bars_cli` (D-0069).
+- Rows known on or after 2025-01-01 never reach Silver; full-history sources keep only a pre-2025 extract.
+- 38 new independent tests (parsers, holdout invariants, plan admission, resume, tamper and revocation).
+
 ### Trading bot — 2026-12-06
 
 - New `src/tb/execution/` package: public market data, paper broker, Binance Spot Testnet/live adapter, SQLite state, live signals, engine, config/go-live gate, alerts.

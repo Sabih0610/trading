@@ -16,6 +16,7 @@ from tb.ingest.rights import Usage
 from tb.research.models import (
     STORAGE_USES,
     CftcCotDatasetPlan,
+    DailyBarsDatasetPlan,
     DatasetPolicy,
     ForexDatasetPlan,
     ResearchRefused,
@@ -74,7 +75,8 @@ def authorize(
     | ForexDatasetPlan
     | TreasuryDatasetPlan
     | SecFsdsDatasetPlan
-    | CftcCotDatasetPlan,
+    | CftcCotDatasetPlan
+    | DailyBarsDatasetPlan,
     now: datetime,
     *,
     display: bool = False,
@@ -125,12 +127,14 @@ def authorize(
                 and artifact.name == "binance-vision-terms-v1.0-2026-08-26.pdf"
             )
             opaque_consent = isinstance(policy, ForexDatasetPlan) and policy.provider == "dukascopy"
+            # D-0069: daily-bars evidence is the provider's original page or PDF, often > 128 KiB.
+            daily_original = isinstance(policy, DailyBarsDatasetPlan)
             if (
                 artifact.name.startswith(".env")
                 or not artifact.is_file()
                 or not 1
                 <= artifact.stat().st_size
-                <= (1048576 if vision_pdf or opaque_consent else 131072)
+                <= (1048576 if vision_pdf or opaque_consent or daily_original else 131072)
                 or sha256_file(artifact) != permission.evidence_sha256
             ):
                 raise ResearchRefused("dataset_evidence_identity_or_hash_invalid")
@@ -310,7 +314,8 @@ def declare_artifact(
     | ForexDatasetPlan
     | TreasuryDatasetPlan
     | SecFsdsDatasetPlan
-    | CftcCotDatasetPlan,
+    | CftcCotDatasetPlan
+    | DailyBarsDatasetPlan,
     path: Path,
     kinds: list[str],
     dependencies: list[str],
@@ -334,6 +339,7 @@ def declare_artifact(
             **({"registry_kind": "treasury"} if isinstance(policy, TreasuryDatasetPlan) else {}),
             **({"registry_kind": "sec_fsds"} if isinstance(policy, SecFsdsDatasetPlan) else {}),
             **({"registry_kind": "cftc_cot"} if isinstance(policy, CftcCotDatasetPlan) else {}),
+            **({"registry_kind": "daily_bars"} if isinstance(policy, DailyBarsDatasetPlan) else {}),
             "policy_digest": policy.digest,
             "path": relative,
             "sha256": None,
@@ -378,6 +384,10 @@ def inventory(root: Path, now: datetime) -> dict[str, Any]:
                 from tb.research.cftc_registry import load_cftc_plan
 
                 load_cftc_plan(root, now)
+            elif item.get("registry_kind") == "daily_bars":
+                from tb.research.daily_registry import load_daily_plan
+
+                load_daily_plan(root, item["dataset_id"], now)
             else:
                 load(root, item["dataset_id"], now)
             allowed = True

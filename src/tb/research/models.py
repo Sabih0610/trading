@@ -6,10 +6,10 @@ import hashlib
 import json
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import Any, Literal, Self
+from typing import Annotated, Any, Literal, Self
 from zoneinfo import ZoneInfo
 
-from pydantic import AwareDatetime, Field, StrictBool, model_validator
+from pydantic import AwareDatetime, Field, StrictBool, StringConstraints, model_validator
 
 from tb.ingest.retention import EvidenceLifetime
 from tb.ingest.rights import Permission, Usage
@@ -25,6 +25,28 @@ STORAGE_USES: tuple[Usage, ...] = ("raw_cache", "historical_storage", "derived_s
 HOLDOUT = datetime(2025, 1, 1, tzinfo=UTC)
 RESEARCH_START = datetime(2020, 10, 1, tzinfo=UTC)
 VALIDATION_START = datetime(2024, 1, 1, tzinfo=UTC)
+# D-0069: broad daily history (any market) for robustness research only; never a trading input.
+DailyInstrument = Annotated[str, StringConstraints(pattern=r"^[A-Z0-9][A-Z0-9_.-]{0,23}$")]
+DailyProvider = Literal["binance_vision", "kraken", "tiingo", "histdata", "eia", "worldbank"]
+AssetClass = Literal["crypto", "us_equity", "us_etf", "fx", "metal", "index", "energy", "commodity"]
+DAILY_EARLIEST = datetime(1960, 1, 1, tzinfo=UTC)
+# provider -> (allowlisted source, evidence file prefix, bar frequency)
+DAILY_PROVIDERS: dict[str, tuple[str, str, str]] = {
+    "binance_vision": (
+        "https://data.binance.vision/data/spot",
+        "work/rights/binance-vision-",
+        "1d",
+    ),
+    "kraken": (
+        "https://support.kraken.com/hc/en-us/articles/360047124832",
+        "work/rights/kraken-",
+        "1d",
+    ),
+    "tiingo": ("https://api.tiingo.com/tiingo/daily", "work/rights/tiingo-", "1d"),
+    "histdata": ("https://www.histdata.com", "work/rights/histdata-", "1d"),
+    "eia": ("https://www.eia.gov/dnav", "work/rights/eia-", "1d"),
+    "worldbank": ("https://thedocs.worldbank.org", "work/rights/worldbank-", "1mo"),
+}
 
 
 class ResearchRefused(ValueError):
@@ -48,7 +70,8 @@ class DatasetRights(PolicyModel):
         | SpotHistorySymbol
         | Literal["UST_PAR_YIELD"]
         | Literal["SEC_FSDS"]
-        | Literal["CFTC_COT_GOLD"],
+        | Literal["CFTC_COT_GOLD"]
+        | DailyInstrument,
         ...,
     ]
     reviewed_at: AwareDatetime
@@ -122,6 +145,68 @@ class VisionDatasetPlan(PolicyModel):
             or self.coverage_end != datetime(2024, 12, 31, 23, 59, tzinfo=UTC)
         ):
             raise ResearchRefused("paxg_validation_acquisition_scope_invalid")
+        return self
+
+
+class DailyBarsDatasetPlan(PolicyModel):
+    """Broad pre-2025 daily (or monthly) bars for robustness research; never a trading input."""
+
+    schema_version: Literal[1] = 1
+    dataset_id: str = Field(pattern=r"^daily-[a-z0-9][a-z0-9-]{0,56}$")
+    source_class: Literal["licensed_historical"] = "licensed_historical"
+    provider: DailyProvider
+    source: str
+    terms_version: str = Field(min_length=10, max_length=200)
+    scope: Literal["private non-production research"] = "private non-production research"
+    purpose: Literal["robustness research only; never a live trading input"] = (
+        "robustness research only; never a live trading input"
+    )
+    instruments: dict[DailyInstrument, AssetClass]
+    coverage_start: AwareDatetime
+    coverage_end: AwareDatetime
+    acquired_at: AwareDatetime
+    rights: DatasetRights
+    retention: EvidenceLifetime
+
+    @property
+    def digest(self) -> str:
+        return digest(self.model_dump(mode="json"))
+
+    @property
+    def frequency(self) -> str:
+        return DAILY_PROVIDERS[self.provider][2]
+
+    @model_validator(mode="after")
+    def coherent(self) -> Self:
+        source, prefix, _ = DAILY_PROVIDERS[self.provider]
+        permissions = [
+            self.rights.personal_research,
+            self.rights.research_reports,
+            *self.rights.permissions.values(),
+        ]
+        if (
+            self.source != source
+            or not 1 <= len(self.instruments) <= 800
+            or self.rights.provider != self.provider
+            or self.rights.dataset_id != self.dataset_id
+            or len(set(self.rights.instruments)) != len(self.rights.instruments)
+            or set(self.rights.instruments) != set(self.instruments)
+            or self.coverage_start.utcoffset() != timedelta(0)
+            or self.coverage_end.utcoffset() != timedelta(0)
+            or not DAILY_EARLIEST <= self.coverage_start <= self.coverage_end < HOLDOUT
+            or self.acquired_at <= self.coverage_end
+            or self.retention.acquired_at != self.acquired_at
+            or self.retention.rights_digest != self.rights.digest
+            or any(
+                p.evidence_kind != "provider_terms"
+                or not p.evidence_artifact
+                or not p.evidence_artifact.startswith(prefix)
+                for p in permissions
+            )
+        ):
+            raise ResearchRefused("daily_bars_plan_scope_evidence_or_lifetime_invalid")
+        if self.provider == "histdata" and len({p.evidence_artifact for p in permissions}) < 2:
+            raise ResearchRefused("histdata_homepage_and_FAQ_evidence_required")
         return self
 
 

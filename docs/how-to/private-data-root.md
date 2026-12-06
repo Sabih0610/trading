@@ -23,6 +23,7 @@ with SHA-256 hashes, in `F:\trading-data\work\consolidation\consolidation-2026-1
 | `treasury/us-treasury-par-yield-2020-2024.json` | US Treasury par yields | US Treasury (P11i) |
 | `sec_fsds/sec-fsds-2019q3-2024q4.json` | SEC Financial Statement Data Sets, AAOIFI screen inputs | SEC EDGAR (P12a) |
 | `cftc_cot/cftc-cot-gold-2016-2024.json` | COMEX gold Commitments of Traders | CFTC (P12e) |
+| `daily_bars/daily-*.json` | Broad daily history: crypto, US stocks/ETFs, FX, metals, indices, energy, commodities | Six providers, see [daily bars](daily-bars.md) (D-0069) |
 
 Also present: the daily/weekly `swing-v1` gold layers (P11n), Stage 3 private results under
 `work/stage3/` (P11f, P11g, P11p; never rerun these batches), and the SEC contact file

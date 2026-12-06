@@ -457,3 +457,16 @@ A frozen StrategyTrial records candidate name, exact symbol, timeframe and confi
 It is neither a result nor an execution permission. All 162 trial cells are defined
 without provider I/O. generate_stage3_decisions checks every timestamp before replay;
 future Part B disk reads additionally require the existing registry/partition guards.
+
+## Daily bars (D-0069)
+
+`data/silver/daily_bars/<dataset-id>/<generation>/bars.parquet`, one row per instrument and bar.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `instrument` | string | Provider name (`BTCUSDT`, `SPY`, `EURUSD`, `EIA_WTI`, `WB_GOLD`, ...) |
+| `day` | date | Bar date: UTC day (crypto), exchange day (US stocks), day closing 17:00 New York (HistData), price date (EIA), first of the month (World Bank) |
+| `open`, `high`, `low` | float, nullable | Null for close-only series (EIA, World Bank) |
+| `close` | float | Close (Tiingo: split- and dividend-adjusted) |
+| `volume` | float, nullable | Null where the source has no real traded volume (HistData, EIA, World Bank) |
+| `known_at` | UTC datetime | When the bar was surely public; always before 2025-01-01 |
