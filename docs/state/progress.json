@@ -1,5 +1,5 @@
 {
-  "current_phase": "STAGE0-2026-12",
+  "current_phase": "BOT-2026-12",
   "phases": {
     "P00": {
       "title": "Bootstrap",
@@ -906,7 +906,7 @@
       "status": "done",
       "merge_commit": "3ff8b48",
       "review": "reports/reviews/P12a-review.md (approved for genuine build; self-reviewed)",
-      "genuine_build": "private, F:\trading-data",
+      "genuine_build": "private, F:\\trading-data",
       "open": "market cap needs S2 prices and shares outstanding"
     },
     "P12b": {
@@ -936,8 +936,19 @@
       "completed_utc": "2026-12-06",
       "branch": "claude/full-analysis-2026-12",
       "analysis": "reports/reviews/full-project-analysis-2026-12-06.md",
-      "private_data_root": "F:\trading-data (backup C:\trading-data-backup, hash-verified)",
-      "sealed_collector": "F:\trading-p11d, restarted 2026-12-06 15:34 UTC as logon/crash task; boot trigger needs admin"
+      "private_data_root": "F:\\trading-data (backup C:\\trading-data-backup, hash-verified)",
+      "sealed_collector": "F:\\trading-p11d, restarted 2026-12-06 15:34 UTC as logon/crash task; boot trigger needs admin"
+    },
+    "BOT-2026-12": {
+      "title": "Trading bot: execution layer, live engine, ops (owner direction D-0066/D-0067)",
+      "status": "done",
+      "completed_utc": "2026-12-06",
+      "branch": "claude/live-trading-bot",
+      "modes": "paper (default, no keys) and Binance Spot Testnet authorized; live built but locked by go-live gate",
+      "strategy": "swing rotation trial 9 (pullback SMA20, 1.5 ATR stop), forward evidence only",
+      "how_to": "docs/how-to/trading-bot.md",
+      "adr": "docs/adr/0033-trading-bot-execution.md",
+      "review": "reports/reviews/BOT-2026-12-review.md"
     }
   },
   "allowed_status": [
@@ -966,8 +977,8 @@
       "command": "pwsh -NoProfile -File .\\scripts\\download-news.ps1 -Sources gdelt -From 2020-10-01 -To 2026-10-21 -Resume"
     }
   ],
-  "last_updated_utc": "2026-12-06 15:45 UTC",
-  "next_phase": "Stage 1 correctness fixes (reports/reviews/full-project-analysis-2026-12-06.md section 8), then owner-chosen research direction. Paper/Testnet/orders/P14 remain unauthorized.",
+  "last_updated_utc": "2026-12-06 22:30 UTC",
+  "next_phase": "Owner: start the paper bot (scripts/bot/install-bot-task.ps1 -Mode paper), add Testnet keys to run Testnet; 30+ recorded days before the go-live gate can pass. Independent review of the bot.",
   "audits": {
     "third_party_repository_adoption": {
       "status": "done",

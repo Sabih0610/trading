@@ -17,6 +17,10 @@ _REVIEWED_LINES = {
         "backtesting-trading-strategies'"
     },
 }
+# Owner direction D-0066 (AGENTS.md section 1): the Spot order endpoint may appear in exactly
+# one reviewed adapter, as one exact literal. Every other forbidden surface still applies there.
+_SPOT_ORDER_ADAPTER = "src/tb/execution/binance_spot.py"
+_SPOT_ORDER_LITERAL = 'ORDER_PATH = "/api/v3/order"'
 _FORBIDDEN = re.compile(
     r"\bfutures\b|\bperpetuals?\b|\bmargin\b|\boptions?\b|\bearn\b|\bloans?\b|"
     r"\bstaking\b|\bleverage\b|short[_ -]?sell|"
@@ -52,6 +56,8 @@ def test_runtime_source_contains_no_forbidden_product_endpoints() -> None:
                     else ""
                 )
                 if line in _REVIEWED_LINES.get(relative, set())
+                else 'ORDER_PATH = "reviewed-spot-order-endpoint"'
+                if relative == _SPOT_ORDER_ADAPTER and line == _SPOT_ORDER_LITERAL
                 else line
                 for line in path.read_text(encoding="utf-8-sig").splitlines()
             )
@@ -80,6 +86,42 @@ def test_runtime_source_contains_no_forbidden_product_endpoints() -> None:
 def test_scanner_checks_all_runtime_formats(tmp_path, monkeypatch, suffix, surface):
     (tmp_path / "src").mkdir()
     (tmp_path / "src" / ("planted" + suffix)).write_text(f'URL = "{surface}"\n')
+    monkeypatch.setattr(sys.modules[__name__], "repo_root", lambda: tmp_path)
+    with pytest.raises(AssertionError):
+        test_runtime_source_contains_no_forbidden_product_endpoints()
+
+
+def test_spot_order_exception_is_one_exact_line_in_one_file() -> None:
+    root = repo_root()
+    adapter = root / _SPOT_ORDER_ADAPTER
+    lines = adapter.read_text(encoding="utf-8").splitlines()
+    assert lines.count(_SPOT_ORDER_LITERAL) == 1
+    # The endpoint literal is not repeated elsewhere in the adapter or anywhere else in src.
+    assert sum("/api/v3/order" in line for line in lines) == 1
+    others = [
+        p.relative_to(root).as_posix()
+        for p in (root / "src").rglob("*.py")
+        if p != adapter and "/api/v3/order" in p.read_text(encoding="utf-8")
+    ]
+    assert others == []
+
+
+def test_spot_order_exception_does_not_cover_other_files(tmp_path, monkeypatch):
+    (tmp_path / "src" / "tb").mkdir(parents=True)
+    (tmp_path / "src" / "tb" / "elsewhere.py").write_text(_SPOT_ORDER_LITERAL + "\n")
+    monkeypatch.setattr(sys.modules[__name__], "repo_root", lambda: tmp_path)
+    with pytest.raises(AssertionError):
+        test_runtime_source_contains_no_forbidden_product_endpoints()
+
+
+@pytest.mark.parametrize(
+    "planted",
+    ['ORDER_PATH = "/api/v3/orderList"', 'URL = "/sapi/v1/capital/withdraw/apply"', "x = 'margin'"],
+)
+def test_adapter_still_scanned_for_everything_else(tmp_path, monkeypatch, planted):
+    adapter = tmp_path / _SPOT_ORDER_ADAPTER
+    adapter.parent.mkdir(parents=True)
+    adapter.write_text(_SPOT_ORDER_LITERAL + "\n" + planted + "\n")
     monkeypatch.setattr(sys.modules[__name__], "repo_root", lambda: tmp_path)
     with pytest.raises(AssertionError):
         test_runtime_source_contains_no_forbidden_product_endpoints()

@@ -157,10 +157,19 @@ _FORBIDDEN_EXTRA = {
 }
 
 
+# D-0066: the owner authorized Binance Spot orders from exactly one adapter line. Only that exact
+# line is removed before scanning; every other pattern still applies to the adapter.
+_REVIEWED_SPOT_ORDER = ("execution/binance_spot.py", 'ORDER_PATH = "/api/v3/order"')
+
+
 def test_independent_scan_src_has_no_forbidden_or_order_surfaces() -> None:
     violations = []
     for path in sorted(SRC.rglob("*.py")):
         text = path.read_text(encoding="utf-8")
+        if path.relative_to(SRC).as_posix() == _REVIEWED_SPOT_ORDER[0]:
+            lines = text.splitlines()
+            assert lines.count(_REVIEWED_SPOT_ORDER[1]) == 1
+            text = "\n".join(line for line in lines if line != _REVIEWED_SPOT_ORDER[1])
         for pattern, why in _FORBIDDEN_EXTRA.items():
             if re.search(pattern, text, flags=re.MULTILINE):
                 violations.append(f"{path.relative_to(ROOT)}: {why}")
@@ -528,11 +537,18 @@ def test_powershell_scripts_have_no_remote_code_execution_patterns() -> None:
 
 def test_src_never_requests_withdrawal_or_puts_keys_in_query_strings() -> None:
     query_secret = re.compile(r"(?i)[?&](api_?key|apikey|token|access_token|secret|signature)=")
+    credential_only = re.compile(r"(?i)[?&](api_?key|apikey|token|access_token|secret)=")
     params_secret = re.compile(r"(?i)params\s*=\s*\{[^}]*['\"](api_?key|apikey|token|secret)['\"]")
     hits = []
     for path in sorted(SRC.rglob("*.py")):
         text = path.read_text(encoding="utf-8")
-        if query_secret.search(text) or params_secret.search(text):
+        # D-0066: the spot adapter must send Binance's HMAC request signature in the query.
+        scan = (
+            credential_only
+            if path.relative_to(SRC).as_posix() == "execution/binance_spot.py"
+            else query_secret
+        )
+        if scan.search(text) or params_secret.search(text):
             hits.append(str(path.relative_to(ROOT)))
     assert hits == []
 

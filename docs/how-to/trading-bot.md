@@ -1,0 +1,107 @@
+# Run the trading bot
+
+The bot trades the frozen **swing rotation trial 9** strategy on Binance spot: BTC, ETH, SOL and
+XAUT against USDT, long only, one position at a time (decisions D-0066, D-0067).
+
+> **Honest status.** No strategy in this project has passed its registered test (D-0060). Trial 9
+> is the best-looking candidate (about +0.13 R per trade in 2024, roughly 1–2 trades a month), but
+> that is not proof of an edge. Run the bot to collect forward evidence. Do not expect profit.
+
+## Modes
+
+| Mode | What happens | Needs |
+|---|---|---|
+| `paper` (default) | Simulated fills at real Binance public prices, with fees and slippage | Nothing; no keys |
+| `testnet` | Real orders on Binance **Spot Testnet** (play money) | `BINANCE_TESTNET_API_KEY` and `BINANCE_TESTNET_API_SECRET` in `.env` |
+| `live` | **Real money.** Locked; see [Going live](#going-live) | Everything below |
+
+Each mode keeps its own state in `work/live/<mode>/` (git-ignored): `state.sqlite`, `bot.log`, and
+the optional `KILL` file.
+
+## Start it
+
+```powershell
+uv run tb bot run --once          # one cycle, then exit (check it works)
+uv run tb bot run                 # keep running; Ctrl+C stops it
+uv run tb bot run --mode testnet  # Testnet instead of paper
+```
+
+To keep it running across reboots, register a scheduled task (one per mode):
+
+```powershell
+pwsh -NoProfile -File '.\scripts\bot\install-bot-task.ps1' -Mode paper
+```
+
+Only one bot per mode can run at a time; a second copy exits immediately.
+
+## Watch it
+
+```powershell
+uv run tb bot status      # cash, open position, halts, recent events
+uv run tb bot trades      # closed trades with P&L and R multiple
+```
+
+The dashboard (`scripts/run-dashboard.ps1`) has a read-only **Trading Bot** page with the equity
+curve, the open position, trades and events. Telegram alerts are sent for entries, exits, stops and
+halts if `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` are set; without them, alerts go to the log.
+
+## Stop it
+
+```powershell
+uv run tb bot kill              # no new entries; the open position keeps its stop
+uv run tb bot kill --flatten    # also sell the open position at market
+uv run tb bot resume            # remove the kill switch and clear a halt
+```
+
+`resume --clear-peak` also clears the 5% peak-drawdown latch. Use it only after you have looked at
+why the bot lost 5%.
+
+## What the bot does every minute
+
+1. Asks the venue what happened to any order whose outcome was unknown (for example after a
+   timeout or a crash), before doing anything else, so it never buys twice.
+2. Checks the resting stop order. If it filled, it books the exit; if it is missing, it places it again.
+3. Reconciles: the venue must hold at least the quantity the bot thinks it owns. If not, the bot
+   halts new entries and alerts you.
+4. Marks the position to the bid price after costs and runs the circuit breaker: a 2% daily loss
+   or a 5% drop from the equity peak sells the position and blocks new entries. The daily halt
+   clears at 00:00 UTC; the peak halt stays until you clear it.
+5. Applies a backup stop (sells if the bid is at or below the stop) and the 10-day holding cap.
+6. Once per day, 60 seconds after 00:00 UTC, reads the completed daily and weekly candles and
+   applies the frozen backtest rules: trail the stop at 3 ATR (never lower), exit if the weekly
+   trend is lost, and, if flat, enter the asset with the strongest 12-week momentum whose
+   pullback-to-SMA20 signal fired. The RiskManager sizes the entry to at most 0.5% of the bot's
+   equity at risk (0.25% for XAUT). No new XAUT entries are made on weekends. If the bot was down
+   for more than 2 hours after the close, it skips that day's entry rather than entering late.
+
+The bot only uses up to `capital_cap_usdt` (default 1000 USDT) of the account, and it only sells
+what it bought.
+
+## Settings
+
+Edit `config/live.yaml` (only a human may). The main settings are `mode`, `capital_cap_usdt`,
+`symbols`, `entry_window_minutes` and `stop_limit_buffer_bps`. Risk limits stay in
+`config/risk.yaml` and the asset list in `config/assets.yaml`.
+
+## Testnet keys
+
+1. Log in at <https://testnet.binance.vision> with GitHub and create an HMAC API key.
+2. Put the key and secret in `.env` as `BINANCE_TESTNET_API_KEY` and `BINANCE_TESTNET_API_SECRET`.
+3. Run `uv run tb bot run --mode testnet --once`.
+
+Testnet prices can differ from the real market. Signals always come from real (mainnet) public
+prices; Testnet only executes the orders.
+
+## Going live
+
+Real-money mode refuses to start unless **all** of these hold:
+
+1. `live_trading_enabled: true` and `mode: live` in `config/live.yaml`.
+2. `BINANCE_API_KEY` and `BINANCE_API_SECRET` are in `.env`. Create the key with **spot trading
+   only**: no withdrawals, no other products, and restricted to your IP address.
+3. At least 30 days of paper or Testnet operation are recorded (AGENTS.md §1).
+4. You sign the go-live file. `uv run tb bot go-live-template` prints it and its location
+   (`work/live/live/GO-LIVE.json`). Its `capital_cap_usdt` must be at least the cap in the config.
+
+Start small. The bot can lose the whole capital cap, for example through a price gap past the
+stop, a venue outage, or simply because the strategy has no edge.

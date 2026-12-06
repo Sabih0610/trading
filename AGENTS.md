@@ -26,6 +26,18 @@ approved asset class for research and, later, paper trading. This approves the a
 only. Accounts, paid data, external orders and real money each still need separate owner approval;
 nothing here authorizes any order.
 
+Trading bot owner direction (2026-12-06, D-0066/D-0067): finish the trading bot. Authorized now:
+**paper mode** (simulated fills at real Binance public prices, zero keys) and **Binance Spot Testnet**
+orders. The only exchange order code may live in `src/tb/execution/binance_spot.py`; it may call only
+the spot endpoints `/api/v3/order` (long-only MARKET buy, MARKET/STOP_LOSS_LIMIT sale of owned
+inventory, cancel, query), `openOrders`, `account`, `exchangeInfo` and `time`. Every other surface
+banned in §2 stays banned in code and tests. **Real-money mode is built but locked**: it starts only
+when the owner sets `live_trading_enabled: true` in `config/live.yaml`, signs the private go-live file
+in the bot state folder, live keys exist, and at least 30 days of paper or testnet operation are
+recorded. The default strategy is swing rotation trial 9, run for forward evidence only (D-0060: no
+proven edge). The RiskManager keeps the final say. Live 2025+ market data is used in memory for live
+decisions only; it is never written to the research data root or used to tune research.
+
 ## 2. Non-negotiable trading rules (enforce in code AND tests)
 - Venue for execution: Binance **spot only** for crypto and XAUT. No futures, perpetuals, options,
   margin, borrowing, lending, Simple Earn, staking, VIP loans, or leverage of any kind. The code must

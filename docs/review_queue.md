@@ -1,5 +1,7 @@
 # Current review queue — 2026-12-06
 
+| Branch `claude/live-trading-bot`: trading bot (execution, engine, ops) | Built by Claude with independent tests; needs a second reviewer (AGENTS.md "Codex builds, Claude reviews" is inverted here) |
+
 | Item | Status |
 |---|---|
 | Branch `claude/full-analysis-2026-12`: full project analysis plus Stage 0 housekeeping | Ready for owner review; not merged |

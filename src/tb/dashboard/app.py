@@ -48,6 +48,7 @@ from tb.risk.config import PolicyBundle, effective_risk_limits, load_policy_bund
 
 VIEWS = (
     "Overview",
+    "Trading Bot",
     "Markets & Strategies",
     "Trades & Decisions",
     "Risk & System Health",
@@ -399,6 +400,11 @@ def main() -> None:
     st.sidebar.caption(
         "Filters change this view only. No account actions or policy edits are available."
     )
+    if view == "Trading Bot":
+        from tb.dashboard.live_bot import live_bot_view
+
+        live_bot_view(root)
+        return
     if view == "Data Health":
         from tb.dashboard.data_health import data_health_view
 

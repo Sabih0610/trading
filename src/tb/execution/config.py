@@ -1,0 +1,128 @@
+"""Validated trading-bot configuration (`config/live.yaml`) and the go-live gate."""
+
+from __future__ import annotations
+
+import json
+from decimal import Decimal
+from enum import StrEnum
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from tb.core.config import load_config, load_yaml, repo_root
+from tb.strategies.swing_rotation import LABELS, SwingTrial, preregistered_trials
+
+MIN_PAPER_DAYS_BEFORE_LIVE = 30  # AGENTS.md section 1: at least 30 days of paper trading
+GO_LIVE_FILE = "GO-LIVE.json"
+GO_LIVE_ACKNOWLEDGEMENT = (
+    "I am the owner. I accept that this bot trades my real money on Binance spot, that the "
+    "strategy has no proven edge, and that I can lose the capital cap."
+)
+
+
+class Mode(StrEnum):
+    PAPER = "paper"
+    TESTNET = "testnet"
+    LIVE = "live"
+
+
+class StrategyConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    name: Literal["swing_rotation"] = "swing_rotation"
+    trial_index: int = Field(default=9, ge=0)
+
+    def trial(self) -> SwingTrial:
+        trials = preregistered_trials()
+        if self.trial_index >= len(trials):
+            raise ValueError("unknown swing trial index")
+        return trials[self.trial_index]
+
+
+class LiveConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+    schema_version: Literal[1] = 1
+    mode: Mode = Mode.PAPER
+    live_trading_enabled: bool = False
+    strategy: StrategyConfig = StrategyConfig()
+    symbols: tuple[str, ...] = LABELS
+    capital_cap_usdt: Decimal = Field(default=Decimal("1000"), gt=0)
+    paper_starting_usdt: Decimal = Field(default=Decimal("1000"), gt=0)
+    loop_interval_seconds: int = Field(default=60, ge=15, le=3600)
+    decision_delay_seconds: int = Field(default=60, ge=5, le=3600)
+    entry_window_minutes: int = Field(default=120, ge=1, le=720)
+    stop_limit_buffer_bps: Decimal = Field(default=Decimal("50"), gt=0, le=500)
+    min_paper_days_before_live: int = Field(default=MIN_PAPER_DAYS_BEFORE_LIVE)
+    state_dir: str = "work/live"
+
+    @field_validator("symbols")
+    @classmethod
+    def symbols_are_rotation_assets(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        if not value or any(s not in LABELS for s in value) or len(set(value)) != len(value):
+            raise ValueError(f"symbols must be distinct members of {LABELS}")
+        return value
+
+    @field_validator("min_paper_days_before_live")
+    @classmethod
+    def paper_days_cannot_be_lowered(cls, value: int) -> int:
+        if value < MIN_PAPER_DAYS_BEFORE_LIVE:
+            raise ValueError(f"at least {MIN_PAPER_DAYS_BEFORE_LIVE} paper days are required")
+        return value
+
+    @field_validator("state_dir")
+    @classmethod
+    def state_dir_is_private_relative(cls, value: str) -> str:
+        path = Path(value)
+        if path.is_absolute() or ".." in path.parts or (path.parts and path.parts[0] == "data"):
+            raise ValueError("state_dir must be a relative folder outside data/")
+        return value
+
+    @model_validator(mode="after")
+    def trial_exists(self) -> LiveConfig:
+        self.strategy.trial()
+        return self
+
+    def state_path(self, root: Path | None = None) -> Path:
+        return (repo_root() if root is None else root) / self.state_dir / self.mode.value
+
+
+def load_live_config(path: Path | None = None) -> LiveConfig:
+    return load_config("live.yaml", LiveConfig) if path is None else load_yaml(path, LiveConfig)
+
+
+class GoLiveRefused(RuntimeError):
+    """Real-money mode stays locked; the message says which condition is missing."""
+
+
+def check_go_live(
+    config: LiveConfig, *, state_root: Path, evidence_days: int, has_live_keys: bool
+) -> None:
+    """Every condition must hold before a real-money broker can be constructed."""
+    if config.mode is not Mode.LIVE:
+        return
+    if not config.live_trading_enabled:
+        raise GoLiveRefused("live_trading_enabled is false in config/live.yaml")
+    if not has_live_keys:
+        raise GoLiveRefused("BINANCE_API_KEY / BINANCE_API_SECRET are not set in .env")
+    if evidence_days < config.min_paper_days_before_live:
+        raise GoLiveRefused(
+            f"only {evidence_days} paper/testnet operating days recorded; "
+            f"{config.min_paper_days_before_live} required"
+        )
+    signed = state_root / Mode.LIVE.value / GO_LIVE_FILE
+    try:
+        payload = json.loads(signed.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise GoLiveRefused(f"signed go-live file missing or unreadable: {signed}") from exc
+    if not isinstance(payload, dict) or payload.get("acknowledgement") != GO_LIVE_ACKNOWLEDGEMENT:
+        raise GoLiveRefused("go-live acknowledgement text does not match")
+    try:
+        signed_cap = Decimal(str(payload["capital_cap_usdt"]))
+    except (KeyError, ArithmeticError, ValueError) as exc:
+        raise GoLiveRefused("go-live file has no capital_cap_usdt") from exc
+    if config.capital_cap_usdt > signed_cap:
+        raise GoLiveRefused("config capital_cap_usdt exceeds the signed go-live cap")
+    if not str(payload.get("owner", "")).strip() or not str(payload.get("signed_on", "")).strip():
+        raise GoLiveRefused("go-live file must name the owner and the signing date")

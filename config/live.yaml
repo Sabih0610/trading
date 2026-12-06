@@ -1,0 +1,24 @@
+# Trading bot settings (owner direction D-0066). Only a human edits this file.
+schema_version: 1
+
+# paper   = simulated fills at real Binance public prices, no keys (default)
+# testnet = real orders on Binance Spot Testnet (BINANCE_TESTNET_API_KEY/SECRET in .env)
+# live    = REAL MONEY. Locked unless live_trading_enabled is true, the go-live file is signed
+#           (tb bot go-live-template), live keys exist and 30+ paper/testnet days are recorded.
+mode: paper
+live_trading_enabled: false
+
+strategy:
+  name: swing_rotation
+  trial_index: 9          # pullback to SMA20, 1.5 ATR stop; forward evidence only (D-0060)
+
+symbols: [BTCUSDT, ETHUSDT, SOLUSDT, XAUTUSDT]
+
+capital_cap_usdt: "1000"      # the most USDT the bot will ever treat as its own
+paper_starting_usdt: "1000"   # paper account opening balance
+loop_interval_seconds: 60
+decision_delay_seconds: 60    # wait this long after 00:00 UTC before reading the daily close
+entry_window_minutes: 120     # no entry if the bot was down longer than this after the close
+stop_limit_buffer_bps: "50"   # resting stop-loss-limit price sits 0.5% under the stop
+min_paper_days_before_live: 30
+state_dir: work/live          # git-ignored; one sub-folder per mode

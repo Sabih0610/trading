@@ -2,6 +2,11 @@
 
 Full detail: [analysis §6](../reports/reviews/full-project-analysis-2026-12-06.md).
 
+**Trading bot (new, 2026-12-06)**
+- Start the paper bot (scheduled task) and, optionally, Testnet with keys.
+- Real money: only after 30+ recorded days and the go-live gate ([how-to](how-to/trading-bot.md#going-live)).
+- Choose whether alerts go to Telegram (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`).
+
 **Owner decisions**
 - Research direction: US halal stocks (S2 → S4), crypto trend exposure (needs rule changes: up to 4 positions, holds > 10 days), both, or pause.
 - Fix the drawdown-latch methodology (M-1) before the next registration (recommended).

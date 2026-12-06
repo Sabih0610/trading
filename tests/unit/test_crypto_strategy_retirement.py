@@ -18,10 +18,15 @@ RETIRED = (
 )
 
 
+# D-0066 (owner, 2026-12-06) replaced D-0051's empty deny-all allowlist with exactly the bot's
+# swing_rotation strategy. Every retired Stage 3 crypto strategy stays refused (tests below).
+BOT_ONLY = ("swing_rotation",)
+
+
 @pytest.mark.parametrize("symbol", CRYPTO_SYMBOLS)
-def test_current_crypto_allowlist_is_empty(symbol):
+def test_current_crypto_allowlist_is_only_the_owner_approved_bot_strategy(symbol):
     asset = load_asset_registry().asset(symbol)
-    assert asset is not None and asset.allowed_strategies == ()
+    assert asset is not None and asset.allowed_strategies == BOT_ONLY
 
 
 @pytest.mark.parametrize("symbol", CRYPTO_SYMBOLS)
@@ -75,6 +80,6 @@ def test_xaut_trend_vwap_policy_is_unchanged():
 )
 def test_deny_all_state_retains_asset_schema_guards(changes, reason):
     asset = load_asset_registry().asset("BTCUSDT")
-    assert asset is not None and asset.allowed_strategies == ()
+    assert asset is not None and asset.allowed_strategies == BOT_ONLY
     with pytest.raises(ValidationError, match=reason):
         AssetDefinition.model_validate(asset.model_dump() | changes)

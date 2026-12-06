@@ -1,3 +1,14 @@
+# Trading bot built — 2026-12-06
+
+Owner direction: "complete it, not just keep testing it" (D-0066, D-0067). Branch `claude/live-trading-bot`.
+
+- **Execution layer** (`src/tb/execution/`): paper broker at real Binance public prices (no keys), Binance Spot Testnet adapter (the only order code), live real-money path locked behind a go-live gate (config switch + signed file + live keys + 30 recorded paper/Testnet days).
+- **Engine**: the frozen swing rotation trial 9 rules from the backtest, RiskManager sizing, resting venue stop plus backup stop, 3-ATR trailing, trend exit, 10-day cap, circuit breaker every minute, write-ahead orders (no double buys after a crash or timeout), reconciliation, kill switch, one bot per mode.
+- **Ops**: `tb bot run/status/trades/kill/resume/go-live-template`, scheduled-task scripts, read-only dashboard page, optional Telegram alerts. How-to: [trading bot](docs/how-to/trading-bot.md).
+- First real paper tick on 2026-12-06: all four assets in a weekly downtrend, no entry.
+
+Still true: no strategy has passed; the bot collects forward evidence. Real money is not enabled.
+
 # Stage 0 housekeeping complete — 2026-12-06
 
 A full project analysis ([report](reports/reviews/full-project-analysis-2026-12-06.md)) and Stage 0 housekeeping after the drive move (E:/D: → F:) are done on branch `claude/full-analysis-2026-12`.

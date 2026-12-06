@@ -1,3 +1,13 @@
+# Current handoff — trading bot built (2026-12-06)
+
+Read [how to run the trading bot](how-to/trading-bot.md) and [ADR 0033](adr/0033-trading-bot-execution.md). Decisions D-0066 (paper + Testnet authorized, live locked) and D-0067 (trial 9 default, live in-memory signals).
+
+**Next exact actions:**
+1. Owner starts the paper bot: `pwsh -NoProfile -File '.\scripts\bot\install-bot-task.ps1' -Mode paper`.
+2. Optional: Testnet keys in `.env`, then the same script with `-Mode testnet`.
+3. After 30+ recorded days, the owner decides on real money (go-live gate in the how-to).
+4. Independent review of `src/tb/execution/` against AGENTS.md (findings so far: [BOT review](../reports/reviews/BOT-2026-12-review.md)).
+
 # Current handoff — Stage 0 complete (2026-12-06)
 
 Start here: [full project analysis](../reports/reviews/full-project-analysis-2026-12-06.md) (status, ranked findings, gaps, owner decisions, plan) and the [decision log](decisions/DECISIONS.md) up to D-0065.

@@ -1,0 +1,285 @@
+"""`tb bot ...`: run, inspect and stop the trading bot.
+
+Paper mode needs no keys. Testnet needs BINANCE_TESTNET_API_KEY/SECRET in `.env`. Live mode
+stays locked behind the go-live gate in ``tb.execution.config.check_go_live``.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import time
+from datetime import UTC, datetime
+from decimal import Decimal
+from pathlib import Path
+
+import typer
+from rich.console import Console
+from rich.table import Table
+
+from tb.core.config import Settings, features_enabled, load_settings, repo_root
+from tb.core.leases import WriterBusy, writer_lease
+from tb.execution.alerts import notifier_from_settings
+from tb.execution.binance_spot import BinanceSpotBroker
+from tb.execution.config import (
+    GO_LIVE_ACKNOWLEDGEMENT,
+    GO_LIVE_FILE,
+    GoLiveRefused,
+    LiveConfig,
+    Mode,
+    check_go_live,
+    load_live_config,
+)
+from tb.execution.engine import KILL_FILE, TradingEngine, reset_halt
+from tb.execution.market_data import MAINNET_DATA_URL, PublicMarketData
+from tb.execution.models import Broker, BrokerError
+from tb.execution.paper import PaperBroker
+from tb.execution.state import StateStore
+from tb.risk.config import PolicyBundle, load_policy_bundle
+
+app = typer.Typer(no_args_is_help=True, help="Run, inspect and stop the trading bot.")
+console = Console()
+logger = logging.getLogger("tb.jobs.bot")
+_MAX_UNEXPECTED_ERRORS = 20
+
+
+def _config(mode: Mode | None) -> LiveConfig:
+    config = load_live_config()
+    return config if mode is None else config.model_copy(update={"mode": mode})
+
+
+def _evidence_days(root: Path, config: LiveConfig) -> int:
+    days = 0
+    for mode in (Mode.PAPER, Mode.TESTNET):
+        db = root / config.state_dir / mode.value / "state.sqlite"
+        if db.is_file():
+            store = StateStore(db)
+            try:
+                days = max(days, store.operating_days())
+            finally:
+                store.close()
+    return days
+
+
+def build_engine(
+    config: LiveConfig,
+    *,
+    settings: Settings | None = None,
+    root: Path | None = None,
+    bundle: PolicyBundle | None = None,
+) -> TradingEngine:
+    """Wire the configured mode. Raises GoLiveRefused / typer.Exit with a clear reason."""
+    root = repo_root() if root is None else root
+    settings = load_settings() if settings is None else settings
+    bundle = load_policy_bundle() if bundle is None else bundle
+    state_dir = config.state_path(root)
+    store = StateStore(state_dir / "state.sqlite")
+    market = PublicMarketData(MAINNET_DATA_URL)
+    broker: Broker
+    if config.mode is Mode.PAPER:
+        fees, slips = {}, {}
+        for symbol in config.symbols:
+            asset = bundle.registry.asset(symbol)
+            assert asset is not None
+            fees[symbol] = asset.cost_model.fee_bps
+            slips[symbol] = asset.cost_model.slippage_bps_default
+        broker = PaperBroker(
+            market,
+            store,
+            fee_bps=fees,
+            slippage_bps=slips,
+            starting_quote=config.paper_starting_usdt,
+        )
+    elif config.mode is Mode.TESTNET:
+        key, secret = settings.binance_testnet_api_key, settings.binance_testnet_api_secret
+        if key is None or secret is None:
+            store.close()
+            raise GoLiveRefused(
+                "testnet mode needs BINANCE_TESTNET_API_KEY and BINANCE_TESTNET_API_SECRET in .env"
+            )
+        spot = BinanceSpotBroker(key.get_secret_value(), secret.get_secret_value(), live=False)
+        spot.sync_clock()
+        broker = spot
+    else:
+        check_go_live(
+            config,
+            state_root=root / config.state_dir,
+            evidence_days=_evidence_days(root, config),
+            has_live_keys=features_enabled(settings)["binance_live"],
+        )
+        key, secret = settings.binance_api_key, settings.binance_api_secret
+        assert key is not None and secret is not None
+        spot = BinanceSpotBroker(key.get_secret_value(), secret.get_secret_value(), live=True)
+        spot.sync_clock()
+        broker = spot
+    return TradingEngine(
+        config,
+        broker,
+        market,
+        store,
+        bundle,
+        state_dir=state_dir,
+        notifier=notifier_from_settings(settings),
+    )
+
+
+def _engine_or_exit(mode: Mode | None) -> TradingEngine:
+    try:
+        return build_engine(_config(mode))
+    except GoLiveRefused as exc:
+        console.print(f"[red]Refused:[/red] {exc}")
+        raise typer.Exit(2) from exc
+
+
+@app.command()
+def run(
+    mode: Mode | None = None,
+    once: bool = False,
+) -> None:
+    """Run the bot loop (Ctrl+C to stop); --once runs a single tick. One bot per mode."""
+    engine = _engine_or_exit(mode)
+    lock = engine.state_dir / "bot.lock"
+    try:
+        with writer_lease(lock):
+            _loop(engine, once=once)
+    except WriterBusy as exc:
+        console.print(f"[red]Another bot is already running for mode {engine.config.mode}.[/red]")
+        raise typer.Exit(3) from exc
+    finally:
+        engine.store.close()
+
+
+def _loop(engine: TradingEngine, *, once: bool) -> None:
+    interval = engine.config.loop_interval_seconds
+    network_failures = unexpected = 0
+    console.print(f"Bot running: mode={engine.config.mode.value} broker={engine.broker.name}")
+    while True:
+        try:
+            engine.tick()
+            network_failures = unexpected = 0
+        except BrokerError as exc:
+            network_failures += 1
+            logger.warning("tick failed (venue): %s", exc)
+            if network_failures in (5, 30, 120):
+                engine.notifier.send(f"[{engine.config.mode.value}] venue unreachable: {exc}")
+        except KeyboardInterrupt:
+            console.print("Stopped by owner.")
+            return
+        except Exception as exc:
+            unexpected += 1
+            logger.exception("tick failed (unexpected)")
+            engine.notifier.send(f"[{engine.config.mode.value}] bot error: {type(exc).__name__}")
+            if unexpected >= _MAX_UNEXPECTED_ERRORS:
+                raise
+        if once:
+            return
+        try:
+            time.sleep(interval)
+        except KeyboardInterrupt:
+            console.print("Stopped by owner.")
+            return
+
+
+@app.command()
+def status(mode: Mode | None = None) -> None:
+    """Show cash, position, halts and recent events (reads local state; no orders)."""
+    config = _config(mode)
+    db = config.state_path() / "state.sqlite"
+    if not db.is_file():
+        console.print(f"No state yet for mode {config.mode.value}. Start with: tb bot run")
+        return
+    store = StateStore(db)
+    try:
+        state = store.get("engine")
+        console.print_json(json.dumps(state or {}, default=str))
+        kill = config.state_path() / KILL_FILE
+        console.print(f"Kill switch: {'ON' if kill.exists() else 'off'}")
+        console.print(f"Operating days recorded: {store.operating_days()}")
+        table = Table(title="Recent events")
+        for column in ("at", "kind", "detail"):
+            table.add_column(column)
+        for event in store.events(15):
+            table.add_row(event["at"][:19], event["kind"], json.dumps(event["detail"])[:120])
+        console.print(table)
+    finally:
+        store.close()
+
+
+@app.command()
+def trades(mode: Mode | None = None) -> None:
+    """List closed trades with P&L and R multiple."""
+    config = _config(mode)
+    db = config.state_path() / "state.sqlite"
+    if not db.is_file():
+        console.print("No trades yet.")
+        return
+    store = StateStore(db)
+    try:
+        rows = store.trades()
+    finally:
+        store.close()
+    table = Table(title=f"Closed trades ({config.mode.value})")
+    for column in ("symbol", "entered_at", "exited_at", "pnl", "r_multiple", "reason"):
+        table.add_column(column)
+    total = Decimal(0)
+    for row in rows:
+        total += Decimal(row["pnl"])
+        table.add_row(
+            row["symbol"],
+            row["entered_at"][:16],
+            row["exited_at"][:16],
+            f"{Decimal(row['pnl']):.2f}",
+            f"{Decimal(row['r_multiple']):.2f}",
+            row["reason"],
+        )
+    console.print(table)
+    console.print(f"Trades: {len(rows)}  Net P&L: {total:.2f} USDT")
+
+
+@app.command()
+def kill(
+    mode: Mode | None = None,
+    flatten: bool = False,
+) -> None:
+    """Stop new entries now; --flatten also sells the open position at market."""
+    config = _config(mode)
+    path = config.state_path() / KILL_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        ("flatten" if flatten else "kill") + f" {datetime.now(UTC).isoformat()}\n", encoding="utf-8"
+    )
+    console.print(f"Kill switch ON for {config.mode.value}{' (flatten)' if flatten else ''}.")
+
+
+@app.command()
+def resume(
+    mode: Mode | None = None,
+    clear_peak: bool = False,
+) -> None:
+    """Remove the kill switch and clear a halt; --clear-peak also clears the 5% drawdown latch."""
+    config = _config(mode)
+    path = config.state_path() / KILL_FILE
+    path.unlink(missing_ok=True)
+    db = config.state_path() / "state.sqlite"
+    if db.is_file():
+        engine = _engine_or_exit(mode)
+        try:
+            reset_halt(engine, datetime.now(UTC), clear_peak=clear_peak)
+        finally:
+            engine.store.close()
+    console.print(f"Kill switch off for {config.mode.value}.")
+
+
+@app.command("go-live-template")
+def go_live_template() -> None:
+    """Print the go-live file the owner must sign before real-money mode can start."""
+    config = load_live_config()
+    target = repo_root() / config.state_dir / Mode.LIVE.value / GO_LIVE_FILE
+    template = {
+        "owner": "<your full name>",
+        "signed_on": "<YYYY-MM-DD>",
+        "capital_cap_usdt": str(config.capital_cap_usdt),
+        "acknowledgement": GO_LIVE_ACKNOWLEDGEMENT,
+    }
+    console.print(f"Save this, filled in, as: {target}")
+    console.print_json(json.dumps(template))

@@ -4,6 +4,16 @@ All notable project changes are documented here. The project follows Keep a Chan
 
 ## Unreleased
 
+### Trading bot — 2026-12-06
+
+- New `src/tb/execution/` package: public market data, paper broker, Binance Spot Testnet/live adapter, SQLite state, live signals, engine, config/go-live gate, alerts.
+- New `tb bot` CLI (`src/tb/jobs/bot.py`), `config/live.yaml`, `scripts/bot/run-bot.ps1`, `scripts/bot/install-bot-task.ps1`, dashboard page "Trading Bot".
+- `SwingFeatures` gains an overridable holdout hook; only `LiveSwingFeatures` lifts it, for in-memory live decisions.
+- Forbidden-surface test: one reviewed exception line for the spot order endpoint in the adapter, with tests that it cannot spread.
+- `swing_rotation` added to the BTC/ETH/SOL/XAUT allowlists (owner, D-0066).
+- 90 new independent tests (scenario, component, adapter, randomized invariants).
+- Fixed tab characters that had replaced `\t` in two Windows paths in `docs/state/progress.json`.
+
 ### Stage 0 housekeeping — 2026-12-06
 
 - Full project analysis: `reports/reviews/full-project-analysis-2026-12-06.md` (status, ranked findings, gaps for a live bot, owner decisions, completion plan).
