@@ -41,6 +41,20 @@ uv run tb bot status      # cash, open position, halts, recent events
 uv run tb bot trades      # closed trades with P&L and R multiple
 ```
 
+## A second strategy (extra paper accounts)
+
+`config/live.yaml` lists extra **paper-only** accounts under `paper_accounts`. Each runs another
+frozen trial with its own 1000 USDT and state folder (`work/live/paper-<name>`), so strategies never
+compete for the single position slot. The shipped one is `breakout20`: swing trial 0, a breakout
+above the 20-day high with a 1.5 ATR stop (D-0068).
+
+```powershell
+uv run tb bot run --mode paper --account breakout20
+pwsh -NoProfile -File '.\scripts\bot\install-bot-task.ps1' -Mode paper -Account breakout20
+uv run tb bot report --account breakout20
+uv run tb bot compare      # every account side by side
+```
+
 ## Is it working? (judging the results)
 
 ```powershell

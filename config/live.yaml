@@ -22,3 +22,9 @@ entry_window_minutes: 120     # no entry if the bot was down longer than this af
 stop_limit_buffer_bps: "50"   # resting stop-loss-limit price sits 0.5% under the stop
 min_paper_days_before_live: 30
 state_dir: work/live          # git-ignored; one sub-folder per mode
+
+# Extra PAPER-only accounts: each runs another frozen trial with its own 1000 USDT and state
+# folder (work/live/paper-<name>). Run with: tb bot run --mode paper --account <name>
+paper_accounts:
+  - name: breakout20
+    trial_index: 0     # breakout above the 20-day high, 1.5 ATR stop (D-0068)

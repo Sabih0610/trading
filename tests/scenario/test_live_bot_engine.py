@@ -494,3 +494,22 @@ def test_report_pnl_reconciles_with_the_bot_cash_ledger(h: Harness) -> None:
     # every USDT of P&L in the report is real cash in the paper account, and vice versa
     assert perf.net_pnl == h.engine.state.cash - Decimal(1000)
     assert h.broker.balances()["USDT"].total == h.engine.state.cash
+
+
+def test_breakout_account_trades_its_own_signal_only(tmp_path, monkeypatch) -> None:
+    from tb.execution.config import load_live_config
+
+    config = load_live_config().for_account("breakout20").model_dump()
+    config.pop("account")
+    h = Harness(tmp_path, monkeypatch, **config)
+    h.engine.trial = load_live_config().for_account("breakout20").strategy.trial()
+    h.fire("BTCUSDT", MONDAY)  # a pullback signal: not this account's trigger
+    h.tick(MONDAY + timedelta(minutes=2))
+    assert h.engine.state.position is None
+    tuesday = MONDAY + timedelta(days=1)
+    px = h.market.prices["BTCUSDT"]
+    h.signals[("BTCUSDT", tuesday)] = DaySignals(
+        True, Decimal("0.2"), frozenset({("breakout", "20")}), px, px * Decimal("0.03")
+    )
+    h.tick(tuesday + timedelta(minutes=2))
+    assert h.engine.state.position is not None

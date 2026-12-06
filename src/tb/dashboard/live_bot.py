@@ -57,12 +57,18 @@ def read_bot_state(db: Path) -> dict[str, Any]:
 
 def live_bot_view(root: Path) -> None:
     st.header("Trading bot")
-    mode = st.selectbox("Mode", _MODES, index=0)
-    folder = root / _state_dir(root) / mode
-    db = folder / "state.sqlite"
-    if not db.is_file():
-        st.info(f"No {mode} state yet. Start it with: uv run tb bot run --mode {mode}")
+    base = root / _state_dir(root)
+    accounts = sorted(
+        p.name
+        for p in (base.glob("*") if base.is_dir() else [])
+        if (p / "state.sqlite").is_file() and p.name.split("-", 1)[0] in _MODES
+    )
+    if not accounts:
+        st.info("No bot state yet. Start it with: uv run tb bot run")
         return
+    name = st.selectbox("Account", accounts, index=0)
+    folder = base / name
+    db = folder / "state.sqlite"
     data = read_bot_state(db)
     state, curve, trades = data["engine"], data["curve"], data["trades"]
     cash = Decimal(str(state.get("cash", "0")))

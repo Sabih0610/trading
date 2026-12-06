@@ -44,9 +44,14 @@ logger = logging.getLogger("tb.jobs.bot")
 _MAX_UNEXPECTED_ERRORS = 20
 
 
-def _config(mode: Mode | None) -> LiveConfig:
+def _config(mode: Mode | None, account: str | None = None) -> LiveConfig:
     config = load_live_config()
-    return config if mode is None else config.model_copy(update={"mode": mode})
+    config = config if mode is None else config.model_copy(update={"mode": mode})
+    try:
+        return config.for_account(account)
+    except ValueError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(2) from exc
 
 
 def _evidence_days(root: Path, config: LiveConfig) -> int:
@@ -124,9 +129,9 @@ def build_engine(
     )
 
 
-def _engine_or_exit(mode: Mode | None) -> TradingEngine:
+def _engine_or_exit(mode: Mode | None, account: str | None = None) -> TradingEngine:
     try:
-        return build_engine(_config(mode))
+        return build_engine(_config(mode, account))
     except GoLiveRefused as exc:
         console.print(f"[red]Refused:[/red] {exc}")
         raise typer.Exit(2) from exc
@@ -135,10 +140,11 @@ def _engine_or_exit(mode: Mode | None) -> TradingEngine:
 @app.command()
 def run(
     mode: Mode | None = None,
+    account: str | None = None,
     once: bool = False,
 ) -> None:
     """Run the bot loop (Ctrl+C to stop); --once runs a single tick. One bot per mode."""
-    engine = _engine_or_exit(mode)
+    engine = _engine_or_exit(mode, account)
     lock = engine.state_dir / "bot.lock"
     try:
         with writer_lease(lock):
@@ -182,9 +188,9 @@ def _loop(engine: TradingEngine, *, once: bool) -> None:
 
 
 @app.command()
-def status(mode: Mode | None = None) -> None:
+def status(mode: Mode | None = None, account: str | None = None) -> None:
     """Show cash, position, halts and recent events (reads local state; no orders)."""
-    config = _config(mode)
+    config = _config(mode, account)
     db = config.state_path() / "state.sqlite"
     if not db.is_file():
         console.print(f"No state yet for mode {config.mode.value}. Start with: tb bot run")
@@ -207,9 +213,9 @@ def status(mode: Mode | None = None) -> None:
 
 
 @app.command()
-def trades(mode: Mode | None = None) -> None:
+def trades(mode: Mode | None = None, account: str | None = None) -> None:
     """List closed trades with P&L and R multiple."""
-    config = _config(mode)
+    config = _config(mode, account)
     db = config.state_path() / "state.sqlite"
     if not db.is_file():
         console.print("No trades yet.")
@@ -238,9 +244,9 @@ def trades(mode: Mode | None = None) -> None:
 
 
 @app.command()
-def report(mode: Mode | None = None) -> None:
+def report(mode: Mode | None = None, account: str | None = None) -> None:
     """Score the bot: win rate, R per trade, profit factor, drawdown, versus the backtest."""
-    config = _config(mode)
+    config = _config(mode, account)
     db = config.state_path() / "state.sqlite"
     if not db.is_file():
         console.print(f"No state yet for mode {config.mode.value}.")
@@ -301,12 +307,59 @@ def report(mode: Mode | None = None) -> None:
 
 
 @app.command()
+def compare() -> None:
+    """Side-by-side scores of every strategy account that has run (paper, accounts, testnet)."""
+    config = load_live_config()
+    base = repo_root() / config.state_dir
+    table = Table(title="Strategy accounts compared")
+    for column in (
+        "account",
+        "trial",
+        "days",
+        "trades",
+        "win rate",
+        "mean R",
+        "profit factor",
+        "net P&L",
+        "max DD",
+    ):
+        table.add_column(column)
+    trials = {None: config.strategy.trial_index} | {
+        a.name: a.trial_index for a in config.paper_accounts
+    }
+    for folder in sorted(p for p in base.glob("*") if (p / "state.sqlite").is_file()):
+        store = StateStore(folder / "state.sqlite")
+        try:
+            perf = score(store.trades(), [e for _, e in store.equity_curve()])
+            days = store.operating_days()
+        finally:
+            store.close()
+        account = folder.name.split("-", 1)[1] if "-" in folder.name else None
+        table.add_row(
+            folder.name,
+            str(trials.get(account, "?")),
+            str(days),
+            str(perf.trades),
+            "n/a" if perf.win_rate is None else f"{perf.win_rate:.0%}",
+            "n/a" if perf.mean_r is None else f"{perf.mean_r:+.2f}",
+            "n/a" if perf.profit_factor is None else f"{perf.profit_factor:.2f}",
+            f"{perf.net_pnl:.2f}",
+            f"{perf.max_drawdown_pct:.2f}%",
+        )
+    console.print(table)
+    console.print(
+        "Judge only after 20+ closed trades per account; until then, differences can be luck."
+    )
+
+
+@app.command()
 def kill(
     mode: Mode | None = None,
+    account: str | None = None,
     flatten: bool = False,
 ) -> None:
     """Stop new entries now; --flatten also sells the open position at market."""
-    config = _config(mode)
+    config = _config(mode, account)
     path = config.state_path() / KILL_FILE
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
@@ -318,15 +371,16 @@ def kill(
 @app.command()
 def resume(
     mode: Mode | None = None,
+    account: str | None = None,
     clear_peak: bool = False,
 ) -> None:
     """Remove the kill switch and clear a halt; --clear-peak also clears the 5% drawdown latch."""
-    config = _config(mode)
+    config = _config(mode, account)
     path = config.state_path() / KILL_FILE
     path.unlink(missing_ok=True)
     db = config.state_path() / "state.sqlite"
     if db.is_file():
-        engine = _engine_or_exit(mode)
+        engine = _engine_or_exit(mode, account)
         try:
             reset_halt(engine, datetime.now(UTC), clear_peak=clear_peak)
         finally:

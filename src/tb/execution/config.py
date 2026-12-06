@@ -40,6 +40,15 @@ class StrategyConfig(BaseModel):
         return trials[self.trial_index]
 
 
+class PaperAccount(BaseModel):
+    """An extra paper-only account running another frozen trial with its own state and cash."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    name: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{0,19}$")
+    trial_index: int = Field(ge=0)
+
+
 class LiveConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
 
@@ -56,6 +65,8 @@ class LiveConfig(BaseModel):
     stop_limit_buffer_bps: Decimal = Field(default=Decimal("50"), gt=0, le=500)
     min_paper_days_before_live: int = Field(default=MIN_PAPER_DAYS_BEFORE_LIVE)
     state_dir: str = "work/live"
+    paper_accounts: tuple[PaperAccount, ...] = ()
+    account: str | None = None  # set by for_account(); never written in live.yaml
 
     @field_validator("symbols")
     @classmethod
@@ -84,8 +95,37 @@ class LiveConfig(BaseModel):
         self.strategy.trial()
         return self
 
+    @model_validator(mode="after")
+    def accounts_are_paper_and_unique(self) -> LiveConfig:
+        names = [a.name for a in self.paper_accounts]
+        if len(set(names)) != len(names):
+            raise ValueError("paper account names must be unique")
+        trials = len(preregistered_trials())
+        if any(a.trial_index >= trials for a in self.paper_accounts):
+            raise ValueError("unknown swing trial index in paper_accounts")
+        if self.account is not None and self.mode is not Mode.PAPER:
+            raise ValueError("extra strategy accounts are paper-only")
+        return self
+
+    def for_account(self, name: str | None) -> LiveConfig:
+        """The config for one extra paper account (its own trial, state folder and cash)."""
+        if name is None:
+            return self
+        account = next((a for a in self.paper_accounts if a.name == name), None)
+        if account is None:
+            raise ValueError(f"unknown paper account {name!r}; add it to paper_accounts")
+        if self.mode is not Mode.PAPER:
+            raise ValueError("extra strategy accounts are paper-only")
+        return self.model_copy(
+            update={
+                "account": name,
+                "strategy": StrategyConfig(trial_index=account.trial_index),
+            }
+        )
+
     def state_path(self, root: Path | None = None) -> Path:
-        return (repo_root() if root is None else root) / self.state_dir / self.mode.value
+        folder = self.mode.value if self.account is None else f"{self.mode.value}-{self.account}"
+        return (repo_root() if root is None else root) / self.state_dir / folder
 
 
 def load_live_config(path: Path | None = None) -> LiveConfig:

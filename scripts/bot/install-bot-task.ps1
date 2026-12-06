@@ -7,13 +7,17 @@
 .EXAMPLE
   pwsh -NoProfile -File '.\scripts\bot\install-bot-task.ps1' -Mode paper
 #>
-param([ValidateSet('paper', 'testnet', 'live')][string]$Mode = 'paper')
+param(
+    [ValidateSet('paper', 'testnet', 'live')][string]$Mode = 'paper',
+    [ValidatePattern('^[a-z0-9-]{0,20}$')][string]$Account = ''
+)
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).Path
 $runner = Join-Path $repoRoot 'scripts\bot\run-bot.ps1'
 $pwsh = (Get-Command pwsh).Source
-$taskName = 'TradingBot-Bot-' + $Mode
+$taskName = 'TradingBot-Bot-' + $Mode + $(if ($Account) { '-' + $Account } else { '' })
 $arguments = '-NoProfile -NonInteractive -WindowStyle Hidden -File "' + $runner + '" -Mode ' + $Mode
+if ($Account) { $arguments += ' -Account ' + $Account }
 $action = New-ScheduledTaskAction -Execute $pwsh -Argument $arguments -WorkingDirectory $repoRoot
 $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $settings = New-ScheduledTaskSettingsSet -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries

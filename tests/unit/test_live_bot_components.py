@@ -431,3 +431,35 @@ def test_dashboard_reads_bot_state_read_only(tmp_path: Path) -> None:
     uri = (tmp_path / "state.sqlite").resolve().as_uri() + "?mode=ro"
     with sqlite3.connect(uri, uri=True) as conn, pytest.raises(sqlite3.OperationalError):
         conn.execute("DELETE FROM kv")
+
+
+# ---------------------------------------------------------------- extra paper accounts
+def test_shipped_breakout_account_is_paper_only_with_its_own_state() -> None:
+    config = load_live_config()
+    acct = config.for_account("breakout20")
+    assert acct.strategy.trial().trigger == "breakout" and acct.strategy.trial().param == "20"
+    assert acct.state_path(Path("R")) == Path("R") / "work/live" / "paper-breakout20"
+    assert config.state_path(Path("R")) == Path("R") / "work/live" / "paper"
+    assert config.for_account(None) is config
+    with pytest.raises(ValueError, match="unknown paper account"):
+        config.for_account("nope")
+    with pytest.raises(ValueError, match="paper-only"):
+        config.model_copy(update={"mode": Mode.TESTNET}).for_account("breakout20")
+
+
+@pytest.mark.parametrize(
+    "accounts",
+    [
+        [{"name": "a", "trial_index": 0}, {"name": "a", "trial_index": 1}],
+        [{"name": "Bad Name", "trial_index": 0}],
+        [{"name": "x", "trial_index": 99}],
+    ],
+)
+def test_paper_accounts_reject_bad_entries(accounts: list) -> None:
+    with pytest.raises(ValidationError):
+        LiveConfig(paper_accounts=accounts)
+
+
+def test_live_or_testnet_config_cannot_claim_an_extra_account() -> None:
+    with pytest.raises(ValidationError):
+        LiveConfig(mode=Mode.LIVE, account="breakout20")
