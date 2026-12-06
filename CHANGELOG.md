@@ -4,6 +4,21 @@ All notable project changes are documented here. The project follows Keep a Chan
 
 ## Unreleased
 
+### Stage 0 housekeeping — 2026-12-06
+
+- Full project analysis: `reports/reviews/full-project-analysis-2026-12-06.md` (status, ranked findings, gaps for a live bot, owner decisions, completion plan).
+- Private data consolidated into one root outside git (`F:\trading-data`, hash-verified backup on another disk); 11 obsolete worktrees removed; sealed collector checkout relinked and its task re-registered; `.venv`s, pre-commit hook and PowerShell 7 restored after the drive move.
+- `tb.backtest.swing_stage3` takes `--data-root` instead of a hard-coded `E:` path; the PAXG set is read from the same root. New tests cover the required argument, rerun refusal and the absence of drive letters.
+- Living docs, decision log (D-0059–D-0065), ADR statuses and how-to paths updated. New `docs/how-to/private-data-root.md` and `scripts/admin/stage0-admin.ps1`.
+
+### US halal stocks and gold positioning — 2026-11-08 to 2026-11-09
+
+- Owner approved AAOIFI-screened US common shares on an IBKR cash account as a second asset class (research and later paper only).
+- P12a: SEC Financial Statement Data Sets pipeline and point-in-time AAOIFI screen inputs (market cap pending S2 prices).
+- P12b: IBKR cost model with minimum commission, T+1/T+2 cash-account settlement and dividend purification.
+- P12d: draft US stock pre-registration (16 trials, not registered).
+- P12e: CFTC gold Commitments of Traders pipeline and COT Index; the side study was not registered (too few independent signals).
+
 ### MASTER-2026-12 — 2026-11-06
 
 - Multi-day holding (≤ 10-day ceiling), causal daily/weekly bars, one-sided chart signals, and the P11p swing rotation test (insufficient evidence).

@@ -5,8 +5,10 @@ authorization. This component writes new public Spot depth/bookTicker messages
 and a current synchronization snapshot. It never back-fills or evaluates data.
 All archived parts and manifests are read-denied and marked `forward_sealed`.
 
-The dedicated credential-free collector checkout is **`E:\trading-p11d`**.
-Do not delete it, switch it to another branch/task, or add a `.env`. The scheduled
+The dedicated credential-free collector checkout is **`F:\trading-p11d`** (moved from `E:` with the
+2026-11 drive change; the task was re-registered from the F: path on 2026-12-06).
+Do not delete it, switch it to another branch/task, or add a `.env`. It is not part of the
+private data root (`docs/how-to/private-data-root.md`): sealed files are never copied or backed up. The scheduled
 action uses its source and `.venv`; the owner checkout contains private settings
 and cannot run this collector. Keep this checkout available continuously.
 No keys, `.env`, OAuth or provider SDK is used. Run owned checks first:
@@ -67,6 +69,13 @@ do not start a competing writer. The OS lease rejects duplicates. A hard stop ca
 lose the unflushed buffer; the next session records a fresh live snapshot, never back-fill.
 
 
+## Capture history
+
+- 2026-11-03 → 2026-11-05: 27-hour outage, restarted.
+- 2026-11-13 19:07 UTC → 2026-12-06 15:34 UTC: no capture (the task was lost with the drive move). Restarted
+  2026-12-06 as a user logon/crash task; the boot trigger needs an administrator. The gap is permanent;
+  missing history is never back-filled.
+
 ## Update this checkout after PR #3 is merged
 
 These steps are for an operator **after** GitHub confirms the PR is merged. They
@@ -76,7 +85,7 @@ local changes or cannot fast-forward, stop and resolve those changes without res
 force or deleting sealed files.
 
 ```powershell
-$collectorRoot = 'E:\trading-p11d'
+$collectorRoot = 'F:\trading-p11d'
 $taskName = 'TradingBot-P11d-Sealed-XAUT'
 Set-Location -LiteralPath $collectorRoot
 git status --short

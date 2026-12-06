@@ -6,6 +6,7 @@ Development (2022, 2023) is completed and its 2024 parameter choice frozen to di
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
 import random
@@ -204,8 +205,18 @@ def _summary(folds: list[FoldEvidence], bench: float | None) -> Summary:
     return summarize(folds, bench)
 
 
-def run(root: Path, out_dir: Path, *, years_dev: tuple[int, int] = (2022, 2023)) -> dict[str, Any]:
-    """Execute the registered batch once. Refuses to overwrite an existing result."""
+def run(
+    root: Path,
+    out_dir: Path,
+    *,
+    years_dev: tuple[int, int] = (2022, 2023),
+    paxg_root: Path | None = None,
+) -> dict[str, Any]:
+    """Execute the registered batch once. Refuses to overwrite an existing result.
+
+    ``paxg_root`` is the private root holding the PAXG validation dataset. It defaults to
+    ``root`` (one consolidated private data root); the 2026-11-06 run used a sibling checkout.
+    """
     if (out_dir / "results.json").exists():
         raise ResearchRefused("p11p_result_exists_refuse_rerun")
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -287,7 +298,7 @@ def run(root: Path, out_dir: Path, *, years_dev: tuple[int, int] = (2022, 2023))
                     root, CRYPTO_DATASET, "SOLUSDT", (2020, 2021, 2022, 2023, 2024)
                 ),
                 "XAUTUSDT": load_swing_series(
-                    root.parent / "trading-p11k",
+                    root if paxg_root is None else paxg_root,
                     PAXG_DATASET,
                     "PAXGUSDT",
                     (2023, 2024),
@@ -450,9 +461,14 @@ def _merge(dicts: list[dict[str, int]]) -> dict[str, int]:
 
 
 def main() -> None:
-    root = Path("E:/trading-p11e")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data-root", type=Path, required=True, help="private data root")
+    parser.add_argument("--paxg-root", type=Path, default=None, help="defaults to --data-root")
+    args = parser.parse_args()
+    root = args.data_root.resolve()
     out = root / "work" / "stage3" / "P11p" / "registered-27-v1"
-    print(json.dumps(run(root, out), indent=2, default=str))
+    paxg = None if args.paxg_root is None else args.paxg_root.resolve()
+    print(json.dumps(run(root, out, paxg_root=paxg), indent=2, default=str))
 
 
 if __name__ == "__main__":

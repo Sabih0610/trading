@@ -1,5 +1,7 @@
 # ADR 0027 - Strict limit defaults and gap-aware loss labels
 
+> Status update 2026-12-06: **accepted**. Claude approved P11j Wave 2 (`reports/reviews/P11j-wave2-review.md`) and it was merged as `18c7bf4`.
+
 Proposed for P11j Wave 2 review, 2026-11-04. F and G Part B are merged at the
 69034f6 baseline. This changes future simulator/label semantics and preserves all
 reviewed Stage 3 evidence. No runtime, provider or trading authorization is added.

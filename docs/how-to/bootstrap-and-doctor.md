@@ -12,7 +12,7 @@ The setup script prepares a local Python 3.12 environment, installs the exact lo
 From the repository root:
 
 ```powershell
-Set-Location -LiteralPath "E:\trading bot"
+Set-Location -LiteralPath "F:\trading bot"  # adjust if your checkout lives elsewhere
 pwsh -ExecutionPolicy Bypass -NoProfile -File ".\scripts\setup.ps1"
 ```
 
@@ -35,7 +35,7 @@ Setup preserves an existing `.env` byte-for-byte. Blank values are treated as mi
 ## Run the offline doctor
 
 ```powershell
-Set-Location -LiteralPath "E:\trading bot"
+Set-Location -LiteralPath "F:\trading bot"  # adjust if your checkout lives elsewhere
 uv run tb doctor
 ```
 
@@ -54,7 +54,7 @@ Doctor reports:
 ## Run quality checks
 
 ```powershell
-Set-Location -LiteralPath "E:\trading bot"
+Set-Location -LiteralPath "F:\trading bot"  # adjust if your checkout lives elsewhere
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy src

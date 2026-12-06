@@ -51,7 +51,7 @@
 | Style | Intraday, long-only, no leverage, flat by end of day |
 | Decision model | Tested rules → ML filter → AI agents (veto/size-down only) → deterministic risk manager |
 | Build tools | Codex (GPT-5.6 Sol) builds; Claude reviews, debugs, stress-tests |
-| Location | Local PC, folder `E:\trading bot` |
+| Location | Local PC, folder `F:\trading bot` (originally `E:\trading bot`; moved 2026-11) |
 | Testing | 6 years of historical data, backtests, then ≥30 days paper/demo trading |
 | Scholar approval | User confirmed scholar approved the USDT pairing and intraday XAUT trading |
 
@@ -554,7 +554,7 @@ Execution sits behind an exchange adapter (Binance now, OKX as a second adapter,
 | RAM | 16 GB |
 | Disk | 1 TB SSD |
 | OS | Windows (PowerShell 7) |
-| Project folder | `E:\trading bot` (path contains a space — always quote it) |
+| Project folder | `F:\trading bot` (originally `E:`; path contains a space — always quote it). Private data: `F:\trading-data` |
 
 **Implications:** local LLMs limited to ~3–4B parameters, 4-bit quantized, via Ollama; don't run LLM inference and training at the same time; process data in chunks (never load six years of ticks into memory); LightGBM on CPU; GPR with sparse/rolling windows; MT5 Python library works on Windows if used.
 
@@ -678,6 +678,8 @@ A Pine Script v6 strategy (`gold_london_sweep_fvg.pine`) was written during the 
 ---
 
 ## 22. Current status, open items and next steps
+
+> **Repo update (2026-12-06).** For the current status, findings and completion plan, see `reports/reviews/full-project-analysis-2026-12-06.md` and `PROGRESS.md`. Since this section was written: MASTER-2026-11/12 (243 registered trials, no pass), US halal stocks approved on an IBKR cash account (P12a/b built, P12d draft), CFTC gold positioning data (P12e), and Stage 0 housekeeping after the move to F:.
 
 *As of 2026-11-01, repository `main` at `aa65e85`.*
 

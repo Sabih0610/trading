@@ -1,3 +1,16 @@
+# Current review queue — 2026-12-06
+
+| Item | Status |
+|---|---|
+| Branch `claude/full-analysis-2026-12`: full project analysis plus Stage 0 housekeeping | Ready for owner review; not merged |
+| P11p, P12a, P12b, P12e | Built and self-reviewed by Claude; no independent review (AGENTS.md "Codex builds, Claude reviews" not met) |
+| MASTER-2026-12 status | No separate review file |
+| P00–P05, P07–P11c.0 | Still "review queued" from earlier phases |
+
+MASTER-2026-11 final report PR #16 was approved and merged (`34db28c`).
+
+## Historical review snapshots (before 2026-12-06)
+
 # Current Claude review queue — final MASTER report
 
 All required implementation and final living integration PRs are approved/merged, including [PR #15](https://github.com/Sabih0610/trading/pull/15), [approved final living review](../reports/reviews/MASTER-2026-11-final-living-review.md).

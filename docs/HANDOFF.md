@@ -1,3 +1,24 @@
+# Current handoff — Stage 0 complete (2026-12-06)
+
+Start here: [full project analysis](../reports/reviews/full-project-analysis-2026-12-06.md) (status, ranked findings, gaps, owner decisions, plan) and the [decision log](decisions/DECISIONS.md) up to D-0065.
+
+**Layout now:**
+- Code: `F:\trading bot` (owner checkout; has the private `.env`, so never run data CLIs from it).
+- Private data: `F:\trading-data`, backup `C:\trading-data-backup` ([how-to](how-to/private-data-root.md)). Run data CLIs from a credential-free worktree with `--root 'F:\trading-data'`.
+- Sealed collector: `F:\trading-p11d`, task `TradingBot-P11d-Sealed-XAUT` (logon/crash). Inspect only `reports/data_quality/xaut-collector-health.json`; never touch `data/bronze/forward_sealed/`.
+- The only git worktree besides the root is `F:\trading-p11d`.
+
+**Main facts:** 243 registered trials, no pass. The analysis found the peak-drawdown latch never resets inside multi-year training replays (M-1), which biased Stage 3 toward "insufficient evidence"; fix it before any new registration. `src/tb/execution/` and `src/tb/jobs/` are empty. US stocks: S1/S3 built; S2 prices, S4 registration and S5 IBKR paper are not.
+
+**Next exact actions:**
+1. Owner runs `scripts/admin/stage0-admin.ps1` as administrator (long paths, recorder boot trigger, locked leftovers, P06 report ACL).
+2. Stage 1 correctness fixes with independent tests (analysis §4, §8).
+3. Owner decides the research direction and the US price source (analysis §6).
+
+Rules unchanged: never read 2025+ holdout or sealed files; never rerun F/G/P11p batches; no paper/Testnet/orders/P14 or risk-limit changes without the owner.
+
+## Historical handoffs (before 2026-12-06) — superseded
+
 # Current handoff — MASTER-2026-12 complete (2026-11-06)
 
 M/N/O merged; P11p swing Stage 3b merged with the registered verdict **insufficient evidence** (0/27 cells reached 20 training trades; informational 2024: 21 trades, +0.13R, PF 1.93). See [status](../reports/phases/MASTER-2026-12-status.md). The next research direction is the owner's decision; do not start new trials. 243 trials are now counted for any future DSR.

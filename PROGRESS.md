@@ -1,3 +1,20 @@
+# Stage 0 housekeeping complete — 2026-12-06
+
+A full project analysis ([report](reports/reviews/full-project-analysis-2026-12-06.md)) and Stage 0 housekeeping after the drive move (E:/D: → F:) are done on branch `claude/full-analysis-2026-12`.
+
+**Since the last update (2026-11-04):** MASTER-2026-12 (P11m multi-day holding ≤ 10 days, P11n daily/weekly bars, P11o chart signals, P11p swing Stage 3b: **insufficient evidence**; 243 trials counted). The owner approved AAOIFI-screened US stocks on an IBKR cash account (2026-11-08). P12a built the SEC filings pipeline and point-in-time AAOIFI screen inputs, P12b the US cost/T+1/purification model, P12d a draft stock pre-registration (not registered), and P12e the CFTC gold positioning data (study not registered).
+
+**Stage 0 (2026-12-06):**
+- One private data root `F:\trading-data`, backup `C:\trading-data-backup` (12,365 files, hash-verified). See [private data root](docs/how-to/private-data-root.md).
+- 11 obsolete worktrees removed; `F:\trading-p11d` (sealed collector) relinked; `.venv`s and the pre-commit hook re-synced; git `safe.directory` set; PowerShell 7 installed.
+- The P11p runner no longer hard-codes `E:`; it takes `--data-root`.
+- Sealed XAUT recorder restarted 2026-12-06 15:34 UTC (gap 2026-11-13 → 2026-12-06, never back-filled). The boot trigger needs an administrator: run `scripts/admin/stage0-admin.ps1` once.
+
+No strategy has passed. No execution code exists. Paper, Testnet, orders and P14 remain unauthorized.
+Next: Stage 1 correctness fixes and the owner's research decision ([analysis §6–§8](reports/reviews/full-project-analysis-2026-12-06.md)).
+
+## Historical progress snapshots (before 2026-12-06)
+
 # MASTER 2026-11 — authorized engineering complete
 
 Completed 2026-11-04 18:55 UTC after Claude approved/merged every implementation track and final living integration on main `6848cc3`. The final [MASTER status](reports/phases/MASTER-2026-11-status.md) and empty ready marker are published for final documentary review. Autonomous continuation ends after this publication.

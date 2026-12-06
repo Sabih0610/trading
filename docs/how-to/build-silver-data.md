@@ -8,7 +8,7 @@ It is local-only: the command does not contact any exchange or data provider.
 ## Run from the repository root
 
 ```powershell
-Set-Location -LiteralPath "E:\trading bot"
+Set-Location -LiteralPath "F:\trading bot"  # adjust if your checkout lives elsewhere
 $uvExecutable = Get-ChildItem -LiteralPath "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Filter uv.exe -Recurse | Select-Object -First 1 -ExpandProperty FullName
 $env:Path = "$(Split-Path -Parent $uvExecutable);$env:Path"
 & .\scripts\build-silver.ps1
