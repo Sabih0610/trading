@@ -470,3 +470,27 @@ def test_random_paths_keep_cash_holdings_and_risk_consistent(tmp_path_factory, p
         # 5. every closed trade's loss is bounded by risk unless the price gapped
         for trade in h.store.trades():
             assert Decimal(trade["r_multiple"]) > Decimal("-3")
+
+
+def test_report_pnl_reconciles_with_the_bot_cash_ledger(h: Harness) -> None:
+    from tb.paper.bot_performance import score
+
+    h.fire("BTCUSDT", MONDAY)
+    h.tick(MONDAY + timedelta(minutes=2))
+    h.market.minute("BTCUSDT", MONDAY + timedelta(minutes=5), "99", "99", "95", "95.2")
+    h.market.prices["BTCUSDT"] = Decimal("95.2")
+    h.tick(MONDAY + timedelta(minutes=10))
+    tuesday = MONDAY + timedelta(days=1)
+    h.market.prices["BTCUSDT"] = Decimal("100")
+    h.fire("BTCUSDT", tuesday)
+    h.tick(tuesday + timedelta(minutes=2))
+    h.market.prices["BTCUSDT"] = Decimal("110")
+    (h.tmp / KILL_FILE).write_text("flatten", encoding="utf-8")
+    h.tick(tuesday + timedelta(minutes=30))
+    perf = score(
+        h.store.trades(), [e for _, e in h.store.equity_curve()], starting_capital=Decimal(1000)
+    )
+    assert perf.trades == 2 and perf.wins == 1 and perf.losses == 1
+    # every USDT of P&L in the report is real cash in the paper account, and vice versa
+    assert perf.net_pnl == h.engine.state.cash - Decimal(1000)
+    assert h.broker.balances()["USDT"].total == h.engine.state.cash

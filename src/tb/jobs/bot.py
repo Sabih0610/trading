@@ -35,6 +35,7 @@ from tb.execution.market_data import MAINNET_DATA_URL, PublicMarketData
 from tb.execution.models import Broker, BrokerError
 from tb.execution.paper import PaperBroker
 from tb.execution.state import StateStore
+from tb.paper.bot_performance import benchmark_comparison, score
 from tb.risk.config import PolicyBundle, load_policy_bundle
 
 app = typer.Typer(no_args_is_help=True, help="Run, inspect and stop the trading bot.")
@@ -234,6 +235,69 @@ def trades(mode: Mode | None = None) -> None:
         )
     console.print(table)
     console.print(f"Trades: {len(rows)}  Net P&L: {total:.2f} USDT")
+
+
+@app.command()
+def report(mode: Mode | None = None) -> None:
+    """Score the bot: win rate, R per trade, profit factor, drawdown, versus the backtest."""
+    config = _config(mode)
+    db = config.state_path() / "state.sqlite"
+    if not db.is_file():
+        console.print(f"No state yet for mode {config.mode.value}.")
+        return
+    store = StateStore(db)
+    try:
+        rows = store.trades()
+        curve = [e for _, e in store.equity_curve()]
+        days = store.operating_days()
+    finally:
+        store.close()
+    perf = score(rows, curve)
+    table = Table(title=f"Bot performance ({config.mode.value}, {days} operating days)")
+    table.add_column("Measure")
+    table.add_column("Value")
+
+    def pct(x: float | None) -> str:
+        return "n/a" if x is None else f"{x:.1%}"
+
+    def r(x: float | None) -> str:
+        return "n/a" if x is None else f"{x:+.2f} R"
+
+    ci = perf.mean_r_ci95
+    for name, value in (
+        ("Closed trades", str(perf.trades)),
+        ("Wins / losses", f"{perf.wins} / {perf.losses}"),
+        ("Win rate", pct(perf.win_rate)),
+        ("Net P&L", f"{perf.net_pnl:.2f} USDT"),
+        ("Return on start", "n/a" if perf.return_pct is None else f"{perf.return_pct:+.2f}%"),
+        ("Mean R per trade", r(perf.mean_r)),
+        ("95% range of mean R", "n/a" if ci is None else f"{ci[0]:+.2f} to {ci[1]:+.2f} R"),
+        ("Median R", r(perf.median_r)),
+        ("Average win / loss", f"{r(perf.avg_win_r)} / {r(perf.avg_loss_r)}"),
+        ("Profit factor", "n/a" if perf.profit_factor is None else f"{perf.profit_factor:.2f}"),
+        ("Max drawdown", f"{perf.max_drawdown_pct:.2f}%"),
+        (
+            "Average holding",
+            "n/a" if perf.avg_holding_days is None else f"{perf.avg_holding_days:.1f} days",
+        ),
+        ("Exit reasons", ", ".join(f"{k}: {v}" for k, v in perf.exit_reasons.items()) or "-"),
+    ):
+        table.add_row(name, value)
+    console.print(table)
+    if perf.per_symbol:
+        sym = Table(title="By asset")
+        for column in ("symbol", "trades", "mean R", "net P&L"):
+            sym.add_column(column)
+        for s, v in perf.per_symbol.items():
+            sym.add_row(s, str(v["trades"]), f"{v['mean_r']:+.2f}", f"{v['net_pnl']:.2f}")
+        console.print(sym)
+    bench = Table(title="Versus the frozen 2024 backtest (reference only)")
+    bench.add_column("Measure")
+    bench.add_column("Bot vs backtest")
+    for name, value in benchmark_comparison(perf, days).items():
+        bench.add_row(name, value)
+    console.print(bench)
+    console.print(f"[bold]Verdict:[/bold] {perf.verdict}")
 
 
 @app.command()

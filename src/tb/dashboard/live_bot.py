@@ -15,6 +15,8 @@ from typing import Any
 import streamlit as st
 import yaml
 
+from tb.paper.bot_performance import benchmark_comparison, score
+
 _MODES = ("paper", "testnet", "live")
 _KILL_FILE = "KILL"  # mirrors tb.execution.engine.KILL_FILE
 
@@ -78,6 +80,18 @@ def live_bot_view(root: Path) -> None:
             f"Kill switch: {'ON' if kill else 'off'} | halt: {halted or 'none'} | "
             f"peak-drawdown latch: {safety.get('peak_halted', False)}"
         )
+    perf = score(trades, [e for _, e in curve])
+    st.subheader("How well is it doing?")
+    st.info(perf.verdict)
+    p = st.columns(5)
+    p[0].metric("Win rate", "n/a" if perf.win_rate is None else f"{perf.win_rate:.0%}")
+    p[1].metric("Mean R / trade", "n/a" if perf.mean_r is None else f"{perf.mean_r:+.2f}")
+    p[2].metric(
+        "Profit factor", "n/a" if perf.profit_factor is None else f"{perf.profit_factor:.2f}"
+    )
+    p[3].metric("Max drawdown", f"{perf.max_drawdown_pct:.2f}%")
+    p[4].metric("Return", "n/a" if perf.return_pct is None else f"{perf.return_pct:+.2f}%")
+    st.table(benchmark_comparison(perf, data["days"]))
     st.subheader("Open position")
     if state.get("position"):
         st.json(state["position"])

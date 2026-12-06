@@ -11,6 +11,7 @@ All notable project changes are documented here. The project follows Keep a Chan
 - `SwingFeatures` gains an overridable holdout hook; only `LiveSwingFeatures` lifts it, for in-memory live decisions.
 - Forbidden-surface test: one reviewed exception line for the spot order endpoint in the adapter, with tests that it cannot spread.
 - `swing_rotation` added to the BTC/ETH/SOL/XAUT allowlists (owner, D-0066).
+- `tb bot report` and a dashboard panel score closed trades (win rate, R, profit factor, drawdown, 95% range, verdict, backtest comparison); P&L reconciles with the account cash.
 - 90 new independent tests (scenario, component, adapter, randomized invariants).
 - Fixed tab characters that had replaced `\t` in two Windows paths in `docs/state/progress.json`.
 

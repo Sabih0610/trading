@@ -41,6 +41,24 @@ uv run tb bot status      # cash, open position, halts, recent events
 uv run tb bot trades      # closed trades with P&L and R multiple
 ```
 
+## Is it working? (judging the results)
+
+```powershell
+uv run tb bot report      # win rate, R per trade, profit factor, drawdown, verdict
+```
+
+- **R** is the profit or loss of a trade divided by the amount it planned to risk. +1 R means it
+  won what it risked; -1 R means the stop was hit as planned. Mean R above zero, after costs, is
+  what an edge looks like.
+- **Profit factor** is gross profit divided by gross loss; above 1 means the winners outweigh the
+  losers.
+- The **95% range** shows how far the true mean R could be from today's average. The verdict says
+  "positive edge" only when the whole range is above zero, and gives no verdict at all before
+  20 closed trades (the registered threshold). At 1–2 trades a month, expect that to take about a
+  year in paper. Treat any result before then as possibly luck.
+- The report also compares the bot with the frozen 2024 backtest (+0.13 R per trade, profit factor
+  1.93, about 21 trades a year). The dashboard's Trading Bot page shows the same numbers.
+
 The dashboard (`scripts/run-dashboard.ps1`) has a read-only **Trading Bot** page with the equity
 curve, the open position, trades and events. Telegram alerts are sent for entries, exits, stops and
 halts if `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` are set; without them, alerts go to the log.
