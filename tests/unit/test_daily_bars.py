@@ -241,6 +241,19 @@ def test_eia_week_table_close_only_with_ten_day_lag() -> None:
     assert dropped == 4 and kept["day"].max() == date(1986, 1, 3)
 
 
+def test_close_only_series_may_go_negative_but_ohlc_bars_may_not() -> None:
+    page = eia_page([("2020 Apr-20 to Apr-24", ["-36.98", "8.91", "13.64", "16.50", "16.94"])])
+    frame = parse_eia_html(page, "EIA_WTI")
+    validate(frame)  # the real 2020-04-20 WTI settlement
+    assert frame["close"].min() == -36.98
+    with pytest.raises(ResearchRefused):
+        validate(_bar(open=1.0, high=1.0, low=-2.0, close=-1.0))
+
+
+def test_eia_series_are_direct_pages_so_no_redirect_is_needed() -> None:
+    assert all("LeafHandler" not in u and u.endswith(".htm") for u in EIA_SERIES.values())
+
+
 def test_eia_label_that_is_not_a_monday_is_refused() -> None:
     with pytest.raises(ResearchRefused):
         parse_eia_html(eia_page([("1986 Jan- 1 to Jan- 3", ["1", "1", "1", "1", "1"])]), "X")

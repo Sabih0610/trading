@@ -81,7 +81,10 @@ class Fetcher:
         headers = {}
         if plan.provider == "tiingo":
             if not self._token:
-                raise ResearchRefused("daily_bars_tiingo_key_required")
+                # Tiingo terms (2026-12-03, s1.6-1.7): the free Starter plan may not store data or
+                # backtest with it. Only an active Power plan may, and cancelling it requires
+                # deleting every Tiingo file. See docs/how-to/daily-bars.md.
+                raise ResearchRefused("daily_bars_tiingo_power_plan_key_required")
             headers = {"Authorization": f"Token {self._token}", "Content-Type": "application/json"}
         payload = http_get(self.client, unit.url, headers=headers, sleep=self.sleep)
         if payload is not None and plan.provider == "binance_vision":

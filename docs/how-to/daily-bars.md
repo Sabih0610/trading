@@ -13,7 +13,7 @@ never written.
 |---|---|---|---|---|
 | `daily-crypto-binance-2017-2024` | Binance Vision | ~25 USDT pairs, including delisted ones | daily OHLCV | Vision terms PDF (CC BY-NC-SA; **live trading use of the data or models built from it is not allowed**, so any finding must be re-checked on Kraken before real money) |
 | `daily-crypto-kraken-2013-2024` | Kraken | BTC, ETH, SOL and others vs USD | daily OHLCV | Kraken OHLCVT support page (you download the files) |
-| `daily-us-stocks-tiingo-2000-2024` | Tiingo | ETFs and large US stocks | daily OHLCV, split/dividend adjusted | Tiingo terms (free tier, personal use; needs your key) |
+| `daily-us-stocks-tiingo-2000-2024` | Tiingo | ETFs and large US stocks | daily OHLCV, split/dividend adjusted | Tiingo Terms of Use (updated 2026-12-03): **needs the paid Power plan**, see below. Not acquired yet |
 | `daily-fx-metals-indices-histdata-2010-2024` | HistData | 20 FX pairs, gold, silver, 6 stock indices, WTI and Brent | daily OHLC from 1-minute bars, closing 17:00 New York | HistData homepage and FAQ (personal use, download slowly) |
 | `daily-energy-eia-1986-2024` | US EIA | WTI, Brent, Henry Hub gas, heating oil, gasoline, propane | daily close only | EIA copyright page (US public domain) |
 | `daily-commodities-worldbank-1960-2024` | World Bank Pink Sheet | ~30 commodities | monthly close only | World Bank data licence (CC BY 4.0) |
@@ -44,13 +44,25 @@ matches its hash stops the build.
 Speed: Binance about 15 minutes; HistData about an hour (it waits between files); Tiingo about
 75 seconds per ticker (free tier allows 50 requests an hour), so about 1.5 hours for 70 tickers.
 
-### Tiingo key
+### Tiingo (US stocks and ETFs): paid plan only
 
-1. Create a free account at <https://www.tiingo.com> and copy your API token.
-2. In the research shell only (never in a file in the repo): `$env:TIINGO_API_KEY = '<token>'`.
+Tiingo's Terms of Use (version updated 2026-12-03, sections 1.6 and 1.7) do **not** allow this use
+on the free Starter plan: Starter users may not save Tiingo data (or anything derived from it) to
+any disk, and Starter plans do not include the right to backtest. The **Power plan** (about
+30 USD a month, individual) allows storing the data and backtesting your own models for your own
+trading while the subscription is active. If you cancel or downgrade, you must delete every Tiingo
+file, including backups. So:
+
+1. Decide whether US stock history is worth the subscription. Until then, HistData's S&P 500 and
+   Nasdaq 100 index bars cover the US market as a whole.
+2. If yes: subscribe to Power, copy your API token, and in the research shell only (never in a file
+   in the repo): `$env:TIINGO_API_KEY = '<token>'`.
 3. Register the Tiingo proposal, then build `daily-us-stocks-tiingo-2000-2024`.
+4. If you ever cancel: delete `data/*/daily_bars/daily-us-stocks-tiingo-*` in the data root **and
+   in the backup**.
 
-The key is sent in a request header, never in a URL, and is never written to disk.
+The key is sent in a request header, never in a URL, and is never written to disk. Do not paste
+Tiingo prices into an AI chat: their terms restrict sending the data to AI services.
 
 ### Kraken files
 

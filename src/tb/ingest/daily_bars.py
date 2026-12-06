@@ -56,13 +56,14 @@ HISTDATA_SYMBOLS = frozenset(
     "GRXEUR UKXGBP FRXEUR AUXAUD HKXHKD ETXEUR WTIUSD BCOUSD".split()
 )
 _EIA = "https://www.eia.gov/dnav"
+# Direct daily pages (the LeafHandler addresses redirect, and redirects are never followed).
 EIA_SERIES: dict[str, str] = {
-    "EIA_WTI": f"{_EIA}/pet/hist/LeafHandler.ashx?n=PET&s=RWTC&f=D",
-    "EIA_BRENT": f"{_EIA}/pet/hist/LeafHandler.ashx?n=PET&s=RBRTE&f=D",
+    "EIA_WTI": f"{_EIA}/pet/hist/RWTCD.htm",
+    "EIA_BRENT": f"{_EIA}/pet/hist/RBRTED.htm",
     "EIA_HENRY_HUB": f"{_EIA}/ng/hist/rngwhhdD.htm",
-    "EIA_HEATING_OIL_NYH": f"{_EIA}/pet/hist/LeafHandler.ashx?n=PET&s=EER_EPD2F_PF4_Y35NY_DPG&f=D",
-    "EIA_GASOLINE_NYH": f"{_EIA}/pet/hist/LeafHandler.ashx?n=PET&s=EER_EPMRU_PF4_Y35NY_DPG&f=D",
-    "EIA_PROPANE_MB": f"{_EIA}/pet/hist/LeafHandler.ashx?n=PET&s=EER_EPLLPA_PF4_Y44MB_DPG&f=D",
+    "EIA_HEATING_OIL_NYH": f"{_EIA}/pet/hist/EER_EPD2F_PF4_Y35NY_DPGD.htm",
+    "EIA_GASOLINE_NYH": f"{_EIA}/pet/hist/EER_EPMRU_PF4_Y35NY_DPGD.htm",
+    "EIA_PROPANE_MB": f"{_EIA}/pet/hist/EER_EPLLPA_PF4_Y44MB_DPGD.htm",
 }
 WORLDBANK_URL = (
     "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/"
@@ -531,7 +532,11 @@ def parse(plan: DailyBarsDatasetPlan, unit: Unit, payload: bytes) -> pl.DataFram
 
 
 def validate(frame: pl.DataFrame) -> None:
-    """Positive, finite and internally consistent prices; one row per instrument and day."""
+    """Finite, internally consistent prices; one row per instrument and day.
+
+    Full OHLC bars must be positive. A close-only spot series may go negative: WTI at Cushing
+    settled at -36.98 USD on 2020-04-20, and that is a real price, not an error.
+    """
     if frame.schema != pl.Schema(SILVER_SCHEMA):
         raise ResearchRefused("daily_bars_schema_invalid")
     if frame.select(pl.struct("instrument", "day").is_duplicated().any()).item():
@@ -540,7 +545,7 @@ def validate(frame: pl.DataFrame) -> None:
     if prices.select(pl.any_horizontal(pl.all().is_nan() | pl.all().is_infinite()).any()).item():
         raise ResearchRefused("daily_bars_price_not_finite")
     bad = frame.filter(
-        (pl.col("close") <= 0)
+        ((pl.col("close") <= 0) & pl.col("high").is_not_null())
         | (pl.col("volume") < 0)
         | (
             pl.col("high").is_not_null()
