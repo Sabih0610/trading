@@ -40,6 +40,7 @@ class FakeMarket:
             "XAUTUSDT": Decimal("3000"),
         }
         self.minutes: dict[str, list[Kline]] = defaultdict(list)
+        self.daily: dict[str, list[Kline]] = defaultdict(list)
 
     def server_time(self) -> datetime:
         return self.now
@@ -60,6 +61,8 @@ class FakeMarket:
         return Ticker(symbol, p * Decimal("0.9999"), p * Decimal("1.0001"))
 
     def klines(self, symbol, interval, limit=1000, start=None):
+        if interval == "1d":
+            return self.daily[symbol][-limit:]
         if interval == "1m":
             rows = [k for k in self.minutes[symbol] if start is None or k.opened_at >= start]
             return rows[:limit]
@@ -513,3 +516,36 @@ def test_breakout_account_trades_its_own_signal_only(tmp_path, monkeypatch) -> N
     )
     h.tick(tuesday + timedelta(minutes=2))
     assert h.engine.state.position is not None
+
+
+def _volume_days(close: datetime, last_volume: str) -> list[Kline]:
+    """20 ordinary days of volume 100, then the day closing at ``close``."""
+    out = []
+    for i in range(21):
+        opened = close - timedelta(days=21 - i)
+        vol = Decimal(last_volume) if i == 20 else Decimal(100)
+        one = Decimal(100)
+        out.append(Kline(opened, opened + timedelta(days=1), one, one, one, one, vol))
+    return out
+
+
+@pytest.mark.parametrize(("volume", "enters"), [("140", False), ("151", True)])
+def test_volume_account_takes_a_breakout_only_on_high_volume(
+    tmp_path, monkeypatch, volume: str, enters: bool
+) -> None:
+    from tb.execution.config import load_live_config
+
+    account = load_live_config().for_account("volume20")
+    h = Harness(tmp_path, monkeypatch, **account.model_dump())
+    tuesday = MONDAY + timedelta(days=1)
+    h.market.daily["BTCUSDT"] = _volume_days(tuesday, volume)
+    px = h.market.prices["BTCUSDT"]
+    h.signals[("BTCUSDT", tuesday)] = DaySignals(
+        True, Decimal("0.2"), frozenset({("breakout", "20")}), px, px * Decimal("0.03")
+    )
+    h.tick(tuesday + timedelta(minutes=2))
+    assert (h.engine.state.position is not None) is enters
+    decision = next(e for e in h.store.events(50) if e["kind"] == "daily_decision")["detail"]
+    if not enters:
+        assert decision["skipped"] == "no_qualifying_signal"
+        assert decision["signals"]["BTCUSDT"]["fires"] == []

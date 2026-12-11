@@ -28,3 +28,6 @@ state_dir: work/live          # git-ignored; one sub-folder per mode
 paper_accounts:
   - name: breakout20
     trial_index: 0     # breakout above the 20-day high, 1.5 ATR stop (D-0068)
+  - name: volume20
+    trial_index: 0     # same breakout, but only on a day with volume > 1.5x the 20-day mean (D-0074)
+    volume_confirm: true

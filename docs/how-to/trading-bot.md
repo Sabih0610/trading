@@ -47,11 +47,15 @@ uv run tb bot trades      # closed trades with P&L and R multiple
 frozen trial with its own 1000 USDT and state folder (`work/live/paper-<name>`), so strategies never
 compete for the single position slot. The shipped one is `breakout20`: swing trial 0, a breakout
 above the 20-day high with a 1.5 ATR stop (D-0068).
+The third, `volume20`, is the same breakout taken only on a day whose volume is above 1.5 times the
+average of the 20 days before it (`volume_confirm: true`; D-0074, D-0075).
 
 ```powershell
 uv run tb bot run --mode paper --account breakout20
 pwsh -NoProfile -File '.\scripts\bot\install-bot-task.ps1' -Mode paper -Account breakout20
 uv run tb bot report --account breakout20
+uv run tb bot run --mode paper --account volume20
+pwsh -NoProfile -File '.\scripts\bot\install-bot-task.ps1' -Mode paper -Account volume20
 uv run tb bot compare      # every account side by side
 ```
 

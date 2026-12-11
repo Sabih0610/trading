@@ -32,6 +32,8 @@ class StrategyConfig(BaseModel):
 
     name: Literal["swing_rotation"] = "swing_rotation"
     trial_index: int = Field(default=9, ge=0)
+    # V20 (D-0074): the 20-day breakout only fires on a high-volume day. Paper accounts only.
+    volume_confirm: bool = False
 
     def trial(self) -> SwingTrial:
         trials = preregistered_trials()
@@ -47,6 +49,7 @@ class PaperAccount(BaseModel):
 
     name: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{0,19}$")
     trial_index: int = Field(ge=0)
+    volume_confirm: bool = False
 
 
 class LiveConfig(BaseModel):
@@ -92,7 +95,12 @@ class LiveConfig(BaseModel):
 
     @model_validator(mode="after")
     def trial_exists(self) -> LiveConfig:
-        self.strategy.trial()
+        trial = self.strategy.trial()
+        if self.strategy.volume_confirm:
+            if self.account is None:
+                raise ValueError("volume_confirm is for extra paper accounts only")
+            if (trial.trigger, trial.param) != ("breakout", "20"):
+                raise ValueError("volume_confirm only applies to a 20-day breakout trial")
         return self
 
     @model_validator(mode="after")
@@ -103,6 +111,10 @@ class LiveConfig(BaseModel):
         trials = len(preregistered_trials())
         if any(a.trial_index >= trials for a in self.paper_accounts):
             raise ValueError("unknown swing trial index in paper_accounts")
+        for a in self.paper_accounts:
+            t = preregistered_trials()[a.trial_index]
+            if a.volume_confirm and (t.trigger, t.param) != ("breakout", "20"):
+                raise ValueError("volume_confirm only applies to a 20-day breakout trial")
         if self.account is not None and self.mode is not Mode.PAPER:
             raise ValueError("extra strategy accounts are paper-only")
         return self
@@ -119,7 +131,9 @@ class LiveConfig(BaseModel):
         return self.model_copy(
             update={
                 "account": name,
-                "strategy": StrategyConfig(trial_index=account.trial_index),
+                "strategy": StrategyConfig(
+                    trial_index=account.trial_index, volume_confirm=account.volume_confirm
+                ),
             }
         )
 

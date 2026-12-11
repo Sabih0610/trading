@@ -27,7 +27,12 @@ from tb.backtest.costs import CostAssumptions
 from tb.backtest.swing_portfolio import AssetInputs, _choose
 from tb.execution.alerts import LogNotifier, Notifier
 from tb.execution.config import LiveConfig
-from tb.execution.live_signals import series_from_klines, signals_at
+from tb.execution.live_signals import (
+    series_from_klines,
+    signals_at,
+    volume_confirmed,
+    with_volume_gate,
+)
 from tb.execution.market_data import Kline, PublicMarketData
 from tb.execution.models import (
     Broker,
@@ -409,6 +414,8 @@ class TradingEngine:
         for symbol, (daily, weekly) in data.items():
             series = series_from_klines(symbol, daily, weekly, now=now)
             sig = signals_at(series, day_close)
+            if sig is not None and self.config.strategy.volume_confirm:
+                sig = with_volume_gate(sig, volume_confirmed(daily, day_close))
             series_by[symbol] = series
             if sig is not None:
                 signals[symbol] = sig

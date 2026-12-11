@@ -33,6 +33,7 @@ class Kline:
     high: Decimal
     low: Decimal
     close: Decimal
+    volume: Decimal = Decimal(0)  # base-asset volume; 0 when the row has none
 
 
 def _dec(value: Any, name: str) -> Decimal:
@@ -97,7 +98,10 @@ def parse_klines(payload: Any, interval: str) -> list[Kline]:
         o, h, low, c = (_dec(row[i], "price") for i in (1, 2, 3, 4))
         if min(o, h, low, c) <= 0 or h < max(o, low, c) or low > min(o, h, c):
             raise BrokerError("incoherent kline prices")
-        out.append(Kline(opened, opened + _INTERVALS[interval], o, h, low, c))
+        volume = _dec(row[5], "volume") if len(row) > 5 else Decimal(0)
+        if volume < 0:
+            raise BrokerError("negative kline volume")
+        out.append(Kline(opened, opened + _INTERVALS[interval], o, h, low, c, volume))
     for before, after in pairwise(out):
         if after.opened_at <= before.opened_at:
             raise BrokerError("klines out of order")

@@ -10,8 +10,10 @@ used to tune or evaluate research.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import datetime, timedelta
 from decimal import Decimal
+from itertools import pairwise
 from typing import ClassVar
 
 from tb.execution.market_data import Kline
@@ -21,6 +23,9 @@ from tb.strategies.signals import CompletedBar, ConfirmedSwingLow
 from tb.strategies.swing_rotation import DAILY_TAIL, DaySignals, build_signal_table
 
 _SIGNAL_BARS = DAILY_TAIL + 40  # bars kept for the signal table; ATR uses the full history
+VOLUME_MULTIPLE = Decimal("1.5")  # V20 (D-0074): breakout day volume > 1.5 x prior 20-day mean
+VOLUME_DAYS = 20
+_VOLUME_GATED = ("breakout", "20")
 
 
 class LiveSwingFeatures(SwingFeatures):
@@ -87,3 +92,26 @@ def series_from_klines(
 def signals_at(series: SwingSeries, day_close: datetime) -> DaySignals | None:
     """The frozen backtest signal table, evaluated at one completed daily close."""
     return build_signal_table(series).get(day_close)
+
+
+def volume_confirmed(daily: Sequence[Kline], day_close: datetime) -> bool:
+    """True when the day closing at ``day_close`` traded more than 1.5x the mean volume of the
+    20 days before it. Same rule as the research (patterns-volume-2026-12); a missing day, a
+    gap in the 20 prior days or a zero volume means not confirmed, never a guess."""
+    idx = next((i for i, k in enumerate(daily) if k.closed_at == day_close), None)
+    if idx is None or idx < VOLUME_DAYS:
+        return False
+    window = daily[idx - VOLUME_DAYS : idx + 1]
+    if any(b.opened_at != a.closed_at for a, b in pairwise(window)):
+        return False
+    today, prior = window[-1].volume, [k.volume for k in window[:-1]]
+    if today <= 0:
+        return False
+    return today > VOLUME_MULTIPLE * (sum(prior, Decimal(0)) / VOLUME_DAYS)
+
+
+def with_volume_gate(sig: DaySignals, confirmed: bool) -> DaySignals:
+    """Drop the 20-day breakout trigger unless its day's volume was confirmed."""
+    if confirmed or _VOLUME_GATED not in sig.fires:
+        return sig
+    return replace(sig, fires=sig.fires - {_VOLUME_GATED})
