@@ -34,6 +34,7 @@ from tb.execution.engine import KILL_FILE, TradingEngine, reset_halt
 from tb.execution.market_data import MAINNET_DATA_URL, PublicMarketData
 from tb.execution.models import Broker, BrokerError
 from tb.execution.paper import PaperBroker
+from tb.execution.rotation_engine import RotationEngine
 from tb.execution.state import StateStore
 from tb.paper.bot_performance import benchmark_comparison, score
 from tb.risk.config import PolicyBundle, load_policy_bundle
@@ -73,7 +74,7 @@ def build_engine(
     settings: Settings | None = None,
     root: Path | None = None,
     bundle: PolicyBundle | None = None,
-) -> TradingEngine:
+) -> TradingEngine | RotationEngine:
     """Wire the configured mode. Raises GoLiveRefused / typer.Exit with a clear reason."""
     root = repo_root() if root is None else root
     settings = load_settings() if settings is None else settings
@@ -118,7 +119,8 @@ def build_engine(
         spot = BinanceSpotBroker(key.get_secret_value(), secret.get_secret_value(), live=True)
         spot.sync_clock()
         broker = spot
-    return TradingEngine(
+    engine_class = RotationEngine if config.strategy.name == "trend_rotation" else TradingEngine
+    return engine_class(
         config,
         broker,
         market,
@@ -129,7 +131,9 @@ def build_engine(
     )
 
 
-def _engine_or_exit(mode: Mode | None, account: str | None = None) -> TradingEngine:
+def _engine_or_exit(
+    mode: Mode | None, account: str | None = None
+) -> TradingEngine | RotationEngine:
     try:
         return build_engine(_config(mode, account))
     except GoLiveRefused as exc:
@@ -156,7 +160,7 @@ def run(
         engine.store.close()
 
 
-def _loop(engine: TradingEngine, *, once: bool) -> None:
+def _loop(engine: TradingEngine | RotationEngine, *, once: bool) -> None:
     interval = engine.config.loop_interval_seconds
     network_failures = unexpected = 0
     console.print(f"Bot running: mode={engine.config.mode.value} broker={engine.broker.name}")
@@ -324,9 +328,9 @@ def compare() -> None:
         "max DD",
     ):
         table.add_column(column)
-    trials = {None: config.strategy.trial_index} | {
-        a.name: a.trial_index for a in config.paper_accounts
-    }
+    trials: dict[str | None, int | str] = {None: config.strategy.trial_index}
+    for a in config.paper_accounts:
+        trials[a.name] = a.strategy if a.strategy != "swing_rotation" else a.trial_index
     for folder in sorted(p for p in base.glob("*") if (p / "state.sqlite").is_file()):
         store = StateStore(folder / "state.sqlite")
         try:
@@ -382,7 +386,10 @@ def resume(
     if db.is_file():
         engine = _engine_or_exit(mode, account)
         try:
-            reset_halt(engine, datetime.now(UTC), clear_peak=clear_peak)
+            if isinstance(engine, RotationEngine):
+                engine.reset_halt(datetime.now(UTC), clear_peak=clear_peak)
+            else:
+                reset_halt(engine, datetime.now(UTC), clear_peak=clear_peak)
         finally:
             engine.store.close()
     console.print(f"Kill switch off for {config.mode.value}.")

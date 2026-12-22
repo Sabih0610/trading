@@ -31,3 +31,7 @@ paper_accounts:
   - name: volume20
     trial_index: 0     # same breakout, but only on a day with volume > 1.5x the 20-day mean (D-0074)
     volume_confirm: true
+  - name: rotation
+    strategy: trend_rotation   # weekly crypto/gold trend rotation (D-0079), paper only
+    max_open_positions: 4      # owner decision D-0080 (2026-12-21), this paper account only
+    max_peak_drawdown_pct: "15"  # owner decision D-0080; the 2% daily loss limit still applies

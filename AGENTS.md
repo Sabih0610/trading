@@ -64,6 +64,8 @@ decisions only; it is never written to the research data root or used to tune re
   and at most 3 trades per day per asset. Configured research/paper defaults are tighter:
   0.5% all-in planned risk, 2% daily net equity loss, 5% peak equity drawdown, one position.
   Only a human editing config may change defaults within those ceilings; models cannot.
+  Owner exception D-0080 (2026-12-21): the `trend_rotation` **paper** account may hold up to
+  4 positions and halts at a 15% peak drawdown (`PaperRotationLimits`); never testnet or live.
   **Holding period (owner decision 2026-11-05):** positions may be held overnight for at most
   **10 calendar days** (compiled hard ceiling; config default 10; only a human may lower it).
   A strategy may still require flat-by-end-of-day for itself. Stop, daily-loss and drawdown limits

@@ -59,6 +59,37 @@ pwsh -NoProfile -File '.\scripts\bot\install-bot-task.ps1' -Mode paper -Account 
 uv run tb bot compare      # every account side by side
 ```
 
+### The weekly crypto/gold rotation (`rotation`)
+
+The fourth paper account runs a different strategy, `trend_rotation`. It is the first rule to pass a
+pre-registered test (D-0079; `reports/research/crypto-gold-rotation.md`).
+
+**Each week:**
+
+- **When:** at the **Friday 00:00 UTC** daily close.
+- **What it buys:** every coin among BTC, ETH and SOL whose close is above its 200-day average, in
+  equal weights. If none is, it buys XAUT when gold is above its own 200-day average. Otherwise it
+  holds USDT.
+- **Size and stop:** the RiskManager sizes each position at 0.5% risk (XAUT 0.25%), never above its
+  weight. Each gets a resting stop 1.5 × ATR(14) below entry.
+- **The next Friday:** it sells everything and buys again.
+- **Other days:** it only protects the positions. It records a decision every day.
+
+**Owner-approved paper-only limits (D-0080):**
+
+- Up to **4 positions** at once.
+- A **15% fall from the peak** halts it.
+- Everything else matches the other accounts: 2% daily loss, 1.0× exposure, 10-day cap, no XAUT
+  weekend entries.
+- The global limits in `config/risk.yaml` are unchanged: one position, 5% peak halt.
+- These limits can never apply to testnet or live: the config and the engine both refuse.
+
+```powershell
+uv run tb bot run --mode paper --account rotation
+pwsh -NoProfile -File '.\scripts\bot\install-bot-task.ps1' -Mode paper -Account rotation
+uv run tb bot status --account rotation
+```
+
 ## Is it working? (judging the results)
 
 ```powershell

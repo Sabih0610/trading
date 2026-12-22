@@ -178,10 +178,12 @@ class RiskManager:
         )
         if breach is not None:
             return _reject(RejectionCode(breach), "Account net-equity shutdown")
+        # current_holdings is the requested symbol's own holding: never add to a held asset.
+        # With the default single-position limit, any exposure at all also blocks an entry.
         if (
             state.open_positions >= limits.max_open_positions
             or state.current_holdings > 0
-            or state.current_exposure > 0
+            or (limits.max_open_positions == 1 and state.current_exposure > 0)
         ):
             return _reject(RejectionCode.POSITION_LIMIT, "One simultaneous position is permitted")
         try:

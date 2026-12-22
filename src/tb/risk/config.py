@@ -255,6 +255,22 @@ class RiskLimits(PolicyModel):
         return self
 
 
+ROTATION_PAPER_MAX_OPEN_POSITIONS = 4  # owner decision D-0080 (2026-12-21), paper only
+ROTATION_PAPER_MAX_PEAK_DRAWDOWN_PCT = Decimal("15")  # owner decision D-0080, paper only
+
+
+class PaperRotationLimits(RiskLimits):
+    """Owner decision D-0080: the trend-rotation PAPER account may hold up to four positions and
+    halts at a 15% fall from its peak. Every other ceiling (risk per trade, daily loss, exposure,
+    trades per day, holding days, XAUT weekends) is inherited unchanged. Never used for testnet
+    or live; the global ``RiskLimits`` keep one position and a 5% peak-drawdown halt."""
+
+    max_peak_drawdown_pct: Decimal = Field(
+        default=Decimal("5"), gt=0, le=ROTATION_PAPER_MAX_PEAK_DRAWDOWN_PCT
+    )
+    max_open_positions: int = Field(default=1, ge=1, le=ROTATION_PAPER_MAX_OPEN_POSITIONS)
+
+
 class RiskConfig(PolicyModel):
     """Versioned global risk policy file."""
 
@@ -294,7 +310,8 @@ def effective_risk_limits(asset: AssetDefinition, global_limits: RiskLimits) -> 
                 f"global value {global_value}"
             )
         values[field_name] = override
-    return RiskLimits.model_validate(values)
+    # keep the limits' own class, so a paper-rotation account keeps its validated ceilings
+    return type(global_limits).model_validate(values)
 
 
 def load_asset_registry(path: Path | None = None) -> AssetRegistry:

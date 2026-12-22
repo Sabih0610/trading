@@ -11,7 +11,13 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from tb.core.config import load_config, load_yaml, repo_root
+from tb.risk.config import (
+    ROTATION_PAPER_MAX_OPEN_POSITIONS,
+    ROTATION_PAPER_MAX_PEAK_DRAWDOWN_PCT,
+)
 from tb.strategies.swing_rotation import LABELS, SwingTrial, preregistered_trials
+
+StrategyName = Literal["swing_rotation", "trend_rotation"]
 
 MIN_PAPER_DAYS_BEFORE_LIVE = 30  # AGENTS.md section 1: at least 30 days of paper trading
 GO_LIVE_FILE = "GO-LIVE.json"
@@ -30,10 +36,25 @@ class Mode(StrEnum):
 class StrategyConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    name: Literal["swing_rotation"] = "swing_rotation"
+    name: StrategyName = "swing_rotation"
     trial_index: int = Field(default=9, ge=0)
     # V20 (D-0074): the 20-day breakout only fires on a high-volume day. Paper accounts only.
     volume_confirm: bool = False
+    # Trend rotation (D-0079/D-0080): owner-approved paper-only limits; None keeps the global.
+    max_open_positions: int | None = Field(default=None, ge=1, le=ROTATION_PAPER_MAX_OPEN_POSITIONS)
+    max_peak_drawdown_pct: Decimal | None = Field(
+        default=None, gt=0, le=ROTATION_PAPER_MAX_PEAK_DRAWDOWN_PCT
+    )
+
+    @model_validator(mode="after")
+    def rotation_settings_only_for_rotation(self) -> StrategyConfig:
+        if self.name != "trend_rotation" and (
+            self.max_open_positions is not None or self.max_peak_drawdown_pct is not None
+        ):
+            raise ValueError("position and drawdown overrides are for trend_rotation only")
+        if self.name == "trend_rotation" and self.volume_confirm:
+            raise ValueError("volume_confirm does not apply to trend_rotation")
+        return self
 
     def trial(self) -> SwingTrial:
         trials = preregistered_trials()
@@ -48,8 +69,20 @@ class PaperAccount(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     name: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{0,19}$")
-    trial_index: int = Field(ge=0)
+    strategy: StrategyName = "swing_rotation"
+    trial_index: int = Field(default=0, ge=0)
     volume_confirm: bool = False
+    max_open_positions: int | None = None
+    max_peak_drawdown_pct: Decimal | None = None
+
+    def strategy_config(self) -> StrategyConfig:
+        return StrategyConfig(
+            name=self.strategy,
+            trial_index=self.trial_index,
+            volume_confirm=self.volume_confirm,
+            max_open_positions=self.max_open_positions,
+            max_peak_drawdown_pct=self.max_peak_drawdown_pct,
+        )
 
 
 class LiveConfig(BaseModel):
@@ -95,6 +128,10 @@ class LiveConfig(BaseModel):
 
     @model_validator(mode="after")
     def trial_exists(self) -> LiveConfig:
+        if self.strategy.name == "trend_rotation":
+            if self.account is None:
+                raise ValueError("trend_rotation is for extra paper accounts only")
+            return self
         trial = self.strategy.trial()
         if self.strategy.volume_confirm:
             if self.account is None:
@@ -112,6 +149,7 @@ class LiveConfig(BaseModel):
         if any(a.trial_index >= trials for a in self.paper_accounts):
             raise ValueError("unknown swing trial index in paper_accounts")
         for a in self.paper_accounts:
+            a.strategy_config()  # validates the strategy's own settings
             t = preregistered_trials()[a.trial_index]
             if a.volume_confirm and (t.trigger, t.param) != ("breakout", "20"):
                 raise ValueError("volume_confirm only applies to a 20-day breakout trial")
@@ -131,9 +169,7 @@ class LiveConfig(BaseModel):
         return self.model_copy(
             update={
                 "account": name,
-                "strategy": StrategyConfig(
-                    trial_index=account.trial_index, volume_confirm=account.volume_confirm
-                ),
+                "strategy": account.strategy_config(),
             }
         )
 

@@ -19,8 +19,9 @@ RETIRED = (
 
 
 # D-0066 (owner, 2026-12-06) replaced D-0051's empty deny-all allowlist with exactly the bot's
-# swing_rotation strategy. Every retired Stage 3 crypto strategy stays refused (tests below).
-BOT_ONLY = ("swing_rotation",)
+# swing_rotation strategy; D-0080 (owner, 2026-12-21) added exactly the paper-only trend_rotation.
+# Every retired Stage 3 crypto strategy stays refused (tests below).
+BOT_ONLY = ("swing_rotation", "trend_rotation")
 
 
 @pytest.mark.parametrize("symbol", CRYPTO_SYMBOLS)
