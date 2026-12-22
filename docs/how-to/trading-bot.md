@@ -172,3 +172,23 @@ Real-money mode refuses to start unless **all** of these hold:
 
 Start small. The bot can lose the whole capital cap, for example through a price gap past the
 stop, a venue outage, or simply because the strategy has no edge.
+
+## Running the paper accounts on GitHub (laptop off)
+
+The job `.github/workflows/paper-bot.yml` runs all paper accounts three times each morning, at 00:07,
+00:37 and 01:13 UTC (05:07, 05:37 and 06:13 in Pakistan). One run is enough; the others cover late or
+skipped starts, and repeats change nothing (D-0083).
+
+1. Push the branch and merge it into `main`. GitHub only runs schedules from `main`.
+2. Run once: `pwsh -NoProfile -File scripts/bot/start-cloud-paper.ps1`. It copies the laptop's paper accounts
+   to GitHub, switches the job on and starts the first run.
+3. Open the repository's **Actions** tab, then **Paper bot**. Each run shows a table with days and equity.
+
+- **Public:** the repository is public, so the paper results are too. They hold no keys or personal data.
+- **Failed run:** GitHub marks it red. The next run continues from the last saved state.
+- **Stop it:** `gh variable set PAPER_BOT_APPROVED --body false`. A kill file on the laptop does not reach it.
+- **Limits:** starts can be late or skipped; entries are refused after 02:00 UTC. GitHub switches schedules
+  off after 60 days without repository activity, and deletes saved state after 90 days without a run.
+- **After adding or renaming a paper account** the job refuses the old state until it is seeded again.
+- **Laptop bots** are separate copies. Compare both for a few days before removing the laptop tasks.
+- Real-money mode can never run here.

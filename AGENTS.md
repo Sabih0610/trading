@@ -139,3 +139,5 @@ HANDOFF.md at any time. To run all phases automatically, follow `prompts/RUN_ALL
   unreviewed diagnostic data. The cleaned shared baseline is `codex/shared-research`.
 - Hosted CI remains inactive; use `[skip ci]` on publication heads and `--no-follow-tags` until
   its separate activation. Publishing does not authorize providers, orders or subsequent phases.
+  Exception (D-0083, owner approval 2026-12-23): the scheduled `paper-bot.yml` job may run the paper
+  accounts. It stays paper-only and keyless, and off until the owner sets `PAPER_BOT_APPROVED`.

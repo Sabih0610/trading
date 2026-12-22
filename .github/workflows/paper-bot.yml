@@ -1,0 +1,75 @@
+name: Paper bot (simulated money)
+
+# Runs the paper accounts for a few minutes after each daily close, so the laptop can be off
+# (D-0083). No keys, no real or testnet orders. Off until the owner sets PAPER_BOT_APPROVED.
+on:
+  schedule:
+    # Decisions are due 00:01 UTC and entries close at 02:00. Repeats cover late or skipped starts.
+    - cron: '7 0 * * *'
+    - cron: '37 0 * * *'
+    - cron: '13 1 * * *'
+  workflow_dispatch:
+    inputs:
+      start_from:
+        description: Saved state to continue from (seed is only for the very first run)
+        type: choice
+        options: [previous, seed]
+        default: previous
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: paper-bot
+  cancel-in-progress: false
+
+jobs:
+  session:
+    if: vars.PAPER_BOT_APPROVED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      PYTHONUTF8: '1'
+      STATE_IN: ${{ github.workspace }}/work/state-in
+      STATE_OUT: ${{ github.workspace }}/work/state-out
+    steps:
+      - name: Checkout reviewed source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Fetch the saved paper accounts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          START_FROM: ${{ inputs.start_from || 'previous' }}
+        run: ./scripts/bot/cloud-restore.ps1 -StartFrom $env:START_FROM -Repository $env:GITHUB_REPOSITORY -Destination $env:STATE_IN
+      - name: Install pinned uv and Python
+        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: '0.13.5'
+          python-version: '3.12.11'
+          enable-cache: false
+      - name: Install the bot
+        run: uv sync --locked --no-dev
+      - name: Load the accounts
+        id: load
+        run: uv run --no-sync tb bot paper-import $env:STATE_IN
+      - name: Run the paper session
+        run: uv run --no-sync tb bot paper-session --summary $env:GITHUB_STEP_SUMMARY
+      - name: Copy the accounts out
+        id: copy
+        if: ${{ !cancelled() && steps.load.outcome == 'success' }}
+        run: uv run --no-sync tb bot paper-export $env:STATE_OUT
+      - name: Save the accounts for the next run
+        if: ${{ !cancelled() && steps.copy.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: paper-state
+          path: work/state-out
+          if-no-files-found: error
+          retention-days: 90
+          overwrite: true

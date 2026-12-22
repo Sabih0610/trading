@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -36,6 +37,13 @@ from tb.execution.models import Broker, BrokerError
 from tb.execution.paper import PaperBroker
 from tb.execution.rotation_engine import RotationEngine
 from tb.execution.state import StateStore
+from tb.jobs.paper_session import (
+    PaperStateError,
+    export_state,
+    import_state,
+    run_session,
+    summary_markdown,
+)
 from tb.paper.bot_performance import benchmark_comparison, score
 from tb.risk.config import PolicyBundle, load_policy_bundle
 
@@ -189,6 +197,40 @@ def _loop(engine: TradingEngine | RotationEngine, *, once: bool) -> None:
         except KeyboardInterrupt:
             console.print("Stopped by owner.")
             return
+
+
+@app.command("paper-session")
+def paper_session(summary: Path | None = None) -> None:
+    """Run every paper account for a few minutes, then stop (scheduled GitHub job, D-0083)."""
+    root = repo_root()
+    results = run_session(load_live_config(), root, lambda cfg: build_engine(cfg, root=root))
+    text = summary_markdown(results, datetime.now(UTC))
+    print(text)
+    if summary is not None:
+        with summary.open("a", encoding="utf-8") as handle:
+            handle.write(text)
+    if not all(r.ok for r in results):
+        raise typer.Exit(1)
+
+
+@app.command("paper-export")
+def paper_export(dest: Path) -> None:
+    """Copy all paper accounts' saved state into an empty folder (safe while they run)."""
+    _move_state(lambda: export_state(load_live_config(), repo_root(), dest), "Exported")
+
+
+@app.command("paper-import")
+def paper_import(source: Path) -> None:
+    """Install exported paper state; refuses missing, damaged or already present state."""
+    _move_state(lambda: import_state(load_live_config(), repo_root(), source), "Imported")
+
+
+def _move_state(action: Callable[[], list[str]], verb: str) -> None:
+    try:
+        print(f"{verb}: {', '.join(action())}")
+    except PaperStateError as exc:
+        print(f"Refused: {exc}")
+        raise typer.Exit(2) from exc
 
 
 @app.command()
