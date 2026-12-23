@@ -1,5 +1,5 @@
 {
-  "current_phase": "MASTER-2026-11",
+  "current_phase": "BOT-2026-12",
   "phases": {
     "P00": {
       "title": "Bootstrap",
@@ -131,7 +131,8 @@
       "title": "Separately reviewed demo-only gateways; optional stock paper",
       "status": "not_started",
       "human_gate": true,
-      "external_orders_enabled": false
+      "external_orders_enabled": false,
+      "note": "Original Binance Testnet execution phase (prompts/P12-testnet-execution.md); distinct from the P12a-P12e US-stock/COT work. Not started."
     },
     "P13": {
       "title": "Controlled offline learning and AI value evaluation",
@@ -599,7 +600,7 @@
       "publication_base_commit": "5a0787a",
       "completed_utc": "2026-11-01 15:42 UTC",
       "commit": "56964f6b3c4d5789462c6690b2e25a3aad8c470a",
-      "review": "fix_round_queued_for_review",
+      "review": "approved_and_merged",
       "tests_passed": 1337,
       "coverage": "documented_per_file_gold_fx_boundary_gaps",
       "private_quality_table": "reports/data_quality/P11e-symbol-year-quality.md",
@@ -851,13 +852,103 @@
       "final_living_integration_merged": true,
       "master_complete": true,
       "report": "reports/phases/MASTER-2026-11-status.md",
-      "review": "queued_final_documentary_review",
+      "review": "approved_and_merged (34db28c)",
       "owner_action_required_for_current_scope": false,
       "next_step": "Stop autonomous continuation; final report documentary review and separately scoped owner decisions only",
       "completed_utc": "2026-11-04 18:55 UTC",
       "completion_conditions_review_commit": "6848cc3",
       "final_ready_marker": "reports/reviews/queue/MASTER-2026-11.ready",
       "final_report_pull_request": "https://github.com/Sabih0610/trading/pull/16"
+    },
+    "P11m": {
+      "title": "Bounded multi-day holding (10-day compiled ceiling)",
+      "status": "done",
+      "branch": "codex/p11m-multi-day-holding",
+      "merge_commit": "1544af3",
+      "review": "approved_and_merged",
+      "adr": "docs/adr/0030-multi-day-holding.md"
+    },
+    "P11n": {
+      "title": "Causal daily/weekly medallion",
+      "status": "done",
+      "branch": "codex/p11n-daily-weekly",
+      "merge_commit": "37e94da",
+      "review": "approved_and_merged",
+      "adr": "docs/adr/0031-causal-daily-weekly-medallion.md"
+    },
+    "P11o": {
+      "title": "One-sided chart-signal library and 5x cost rule",
+      "status": "done",
+      "branch": "codex/p11o-chart-signals",
+      "merge_commit": "301ed5e",
+      "review": "approved_and_merged",
+      "adr": "docs/adr/0032-causal-chart-signal-definitions.md"
+    },
+    "P11p": {
+      "title": "Swing rotation Stage 3b (27 trials)",
+      "status": "done",
+      "verdict": "insufficient_evidence (0/27 cells reached 20 training trades)",
+      "merge_commit": "4ca4635",
+      "report": "reports/phases/MASTER-2026-12-status.md",
+      "review": "built_and_self_reviewed_by_claude; no independent review",
+      "dsr_trials_total": 243,
+      "methodology_finding": "peak-drawdown latch never resets inside multi-year training replay (reports/reviews/full-project-analysis-2026-12-06.md M-1)"
+    },
+    "MASTER-2026-12": {
+      "title": "Swing plan (M, N, O, P)",
+      "status": "done",
+      "report": "reports/phases/MASTER-2026-12-status.md",
+      "completed_utc": "2026-11-06",
+      "review": "no separate review file"
+    },
+    "P12a": {
+      "title": "SEC FSDS pipeline and point-in-time AAOIFI screen inputs (US stocks stage S1)",
+      "status": "done",
+      "merge_commit": "3ff8b48",
+      "review": "reports/reviews/P12a-review.md (approved for genuine build; self-reviewed)",
+      "genuine_build": "private, F:\\trading-data",
+      "open": "market cap needs S2 prices and shares outstanding"
+    },
+    "P12b": {
+      "title": "US stock costs, cash-account settlement and purification (stage S3)",
+      "status": "done",
+      "merge_commit": "4831c5b",
+      "review": "reports/reviews/P12b-review.md (approved; self-reviewed)",
+      "used_by_any_simulator": false
+    },
+    "P12d": {
+      "title": "US stock strategy pre-registration (stage S4)",
+      "status": "not_started",
+      "draft": "prompts/P12d-us-stock-strategies-draft.md",
+      "blocked_by": "S2 price data, shares-outstanding/EPS tags, CIK-ticker map; owner price-source decision"
+    },
+    "P12e": {
+      "title": "CFTC gold positioning pipeline (COT Index)",
+      "status": "done",
+      "commit": "5a909c3",
+      "report": "reports/phases/P12e.md",
+      "review": "reports/reviews/P12e-review.md (self-reviewed)",
+      "side_study": "not registered (signal frequency too low)"
+    },
+    "STAGE0-2026-12": {
+      "title": "Housekeeping after drive move (E:/D: -> F:)",
+      "status": "done",
+      "completed_utc": "2026-12-06",
+      "branch": "claude/full-analysis-2026-12",
+      "analysis": "reports/reviews/full-project-analysis-2026-12-06.md",
+      "private_data_root": "F:\\trading-data (backup C:\\trading-data-backup, hash-verified)",
+      "sealed_collector": "F:\\trading-p11d, restarted 2026-12-06 15:34 UTC as logon/crash task; boot trigger needs admin"
+    },
+    "BOT-2026-12": {
+      "title": "Trading bot: execution layer, live engine, ops (owner direction D-0066/D-0067)",
+      "status": "done",
+      "completed_utc": "2026-12-06",
+      "branch": "claude/live-trading-bot",
+      "modes": "paper (default, no keys) and Binance Spot Testnet authorized; live built but locked by go-live gate",
+      "strategy": "swing rotation trial 9 (pullback SMA20, 1.5 ATR stop), forward evidence only",
+      "how_to": "docs/how-to/trading-bot.md",
+      "adr": "docs/adr/0033-trading-bot-execution.md",
+      "review": "reports/reviews/BOT-2026-12-review.md"
     }
   },
   "allowed_status": [
@@ -886,8 +977,8 @@
       "command": "pwsh -NoProfile -File .\\scripts\\download-news.ps1 -Sources gdelt -From 2020-10-01 -To 2026-10-21 -Resume"
     }
   ],
-  "last_updated_utc": "2026-11-04 18:58 UTC",
-  "next_phase": "No automatic next phase. Owner decides future registered research or pause; Stage4/paper/Testnet/orders/P14 remain unauthorized.",
+  "last_updated_utc": "2026-12-06 22:30 UTC",
+  "next_phase": "Owner: start the paper bot (scripts/bot/install-bot-task.ps1 -Mode paper), add Testnet keys to run Testnet; 30+ recorded days before the go-live gate can pass. Independent review of the bot.",
   "audits": {
     "third_party_repository_adoption": {
       "status": "done",

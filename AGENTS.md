@@ -26,6 +26,18 @@ approved asset class for research and, later, paper trading. This approves the a
 only. Accounts, paid data, external orders and real money each still need separate owner approval;
 nothing here authorizes any order.
 
+Trading bot owner direction (2026-12-06, D-0066/D-0067): finish the trading bot. Authorized now:
+**paper mode** (simulated fills at real Binance public prices, zero keys) and **Binance Spot Testnet**
+orders. The only exchange order code may live in `src/tb/execution/binance_spot.py`; it may call only
+the spot endpoints `/api/v3/order` (long-only MARKET buy, MARKET/STOP_LOSS_LIMIT sale of owned
+inventory, cancel, query), `openOrders`, `account`, `exchangeInfo` and `time`. Every other surface
+banned in §2 stays banned in code and tests. **Real-money mode is built but locked**: it starts only
+when the owner sets `live_trading_enabled: true` in `config/live.yaml`, signs the private go-live file
+in the bot state folder, live keys exist, and at least 30 days of paper or testnet operation are
+recorded. The default strategy is swing rotation trial 9, run for forward evidence only (D-0060: no
+proven edge). The RiskManager keeps the final say. Live 2025+ market data is used in memory for live
+decisions only; it is never written to the research data root or used to tune research.
+
 ## 2. Non-negotiable trading rules (enforce in code AND tests)
 - Venue for execution: Binance **spot only** for crypto and XAUT. No futures, perpetuals, options,
   margin, borrowing, lending, Simple Earn, staking, VIP loans, or leverage of any kind. The code must
@@ -52,6 +64,8 @@ nothing here authorizes any order.
   and at most 3 trades per day per asset. Configured research/paper defaults are tighter:
   0.5% all-in planned risk, 2% daily net equity loss, 5% peak equity drawdown, one position.
   Only a human editing config may change defaults within those ceilings; models cannot.
+  Owner exception D-0080 (2026-12-21): the `trend_rotation` **paper** account may hold up to
+  4 positions and halts at a 15% peak drawdown (`PaperRotationLimits`); never testnet or live.
   **Holding period (owner decision 2026-11-05):** positions may be held overnight for at most
   **10 calendar days** (compiled hard ceiling; config default 10; only a human may lower it).
   A strategy may still require flat-by-end-of-day for itself. Stop, daily-loss and drawdown limits
@@ -125,3 +139,5 @@ HANDOFF.md at any time. To run all phases automatically, follow `prompts/RUN_ALL
   unreviewed diagnostic data. The cleaned shared baseline is `codex/shared-research`.
 - Hosted CI remains inactive; use `[skip ci]` on publication heads and `--no-follow-tags` until
   its separate activation. Publishing does not authorize providers, orders or subsequent phases.
+  Exception (D-0083, owner approval 2026-12-23): the scheduled `paper-bot.yml` job may run the paper
+  accounts. It stays paper-only and keyless, and off until the owner sets `PAPER_BOT_APPROVED`.

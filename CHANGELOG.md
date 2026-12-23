@@ -4,6 +4,39 @@ All notable project changes are documented here. The project follows Keep a Chan
 
 ## Unreleased
 
+### Broad daily history — 2026-12-06
+
+- New daily-bars dataset type for six providers (Binance Vision, Kraken, Tiingo, HistData, EIA, World Bank), one Silver schema with `known_at`, resumable immutable Bronze, and `python -m tb.ingest.daily_bars_cli` (D-0069).
+- Rows known on or after 2025-01-01 never reach Silver; full-history sources keep only a pre-2025 extract.
+- 38 new independent tests (parsers, holdout invariants, plan admission, resume, tamper and revocation).
+
+### Trading bot — 2026-12-06
+
+- New `src/tb/execution/` package: public market data, paper broker, Binance Spot Testnet/live adapter, SQLite state, live signals, engine, config/go-live gate, alerts.
+- New `tb bot` CLI (`src/tb/jobs/bot.py`), `config/live.yaml`, `scripts/bot/run-bot.ps1`, `scripts/bot/install-bot-task.ps1`, dashboard page "Trading Bot".
+- `SwingFeatures` gains an overridable holdout hook; only `LiveSwingFeatures` lifts it, for in-memory live decisions.
+- Forbidden-surface test: one reviewed exception line for the spot order endpoint in the adapter, with tests that it cannot spread.
+- `swing_rotation` added to the BTC/ETH/SOL/XAUT allowlists (owner, D-0066).
+- `tb bot report` and a dashboard panel score closed trades (win rate, R, profit factor, drawdown, 95% range, verdict, backtest comparison); P&L reconciles with the account cash.
+- Extra paper-only strategy accounts (`paper_accounts`, `--account`), `tb bot compare`, and the `breakout20` account running swing trial 0 (D-0068).
+- 90 new independent tests (scenario, component, adapter, randomized invariants).
+- Fixed tab characters that had replaced `\t` in two Windows paths in `docs/state/progress.json`.
+
+### Stage 0 housekeeping — 2026-12-06
+
+- Full project analysis: `reports/reviews/full-project-analysis-2026-12-06.md` (status, ranked findings, gaps for a live bot, owner decisions, completion plan).
+- Private data consolidated into one root outside git (`F:\trading-data`, hash-verified backup on another disk); 11 obsolete worktrees removed; sealed collector checkout relinked and its task re-registered; `.venv`s, pre-commit hook and PowerShell 7 restored after the drive move.
+- `tb.backtest.swing_stage3` takes `--data-root` instead of a hard-coded `E:` path; the PAXG set is read from the same root. New tests cover the required argument, rerun refusal and the absence of drive letters.
+- Living docs, decision log (D-0059–D-0065), ADR statuses and how-to paths updated. New `docs/how-to/private-data-root.md` and `scripts/admin/stage0-admin.ps1`.
+
+### US halal stocks and gold positioning — 2026-11-08 to 2026-11-09
+
+- Owner approved AAOIFI-screened US common shares on an IBKR cash account as a second asset class (research and later paper only).
+- P12a: SEC Financial Statement Data Sets pipeline and point-in-time AAOIFI screen inputs (market cap pending S2 prices).
+- P12b: IBKR cost model with minimum commission, T+1/T+2 cash-account settlement and dividend purification.
+- P12d: draft US stock pre-registration (16 trials, not registered).
+- P12e: CFTC gold Commitments of Traders pipeline and COT Index; the side study was not registered (too few independent signals).
+
 ### MASTER-2026-12 — 2026-11-06
 
 - Multi-day holding (≤ 10-day ceiling), causal daily/weekly bars, one-sided chart signals, and the P11p swing rotation test (insufficient evidence).

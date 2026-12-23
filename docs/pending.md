@@ -1,3 +1,30 @@
+# Current pending matters — 2026-12-06
+
+Full detail: [analysis §6](../reports/reviews/full-project-analysis-2026-12-06.md).
+
+**Trading bot (new, 2026-12-06)**
+- Start the paper bot (scheduled task) and, optionally, Testnet with keys.
+- Real money: only after 30+ recorded days and the go-live gate ([how-to](how-to/trading-bot.md#going-live)).
+- Choose whether alerts go to Telegram (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`).
+
+**Owner decisions**
+- Research direction: US halal stocks (S2 → S4), crypto trend exposure (needs rule changes: up to 4 positions, holds > 10 days), both, or pause.
+- Fix the drawdown-latch methodology (M-1) before the next registration (recommended).
+- US price source for S2 (draft assumes a free Tiingo key; its licence is unread) or wait for IBKR data.
+- IBKR account and paper login; opt out of idle-cash interest and stock yield; confirm Pakistan eligibility, minimum commission, SBP Para 13 remittance, dividend withholding.
+- Scholar check of the self-computed AAOIFI screen (it also misses impermissible non-interest revenue).
+- P12e follow-up: COT as a gold filter, or a longer gold history.
+- Paper → broker paper/Testnet → real money: none authorized.
+
+**Operator (administrator)**
+- Run `scripts/admin/stage0-admin.ps1`: long paths, recorder boot trigger, locked `.pytest_cache` leftovers, `reports/backtests/P06-toy-20261021` ACL.
+- `.env` ACL (FULL-AUDIT S-5); P14 rights and one-use release.
+
+**Builder**
+- Stage 1 correctness fixes (analysis §4); then the owner-chosen research track; then the bot (live engine, IBKR paper adapter, orders/reconciliation, kill switch, scheduler, alerts).
+
+## Historical pending snapshots (before 2026-12-06)
+
 # Current pending matters — after MASTER-2026-12 (2026-11-06)
 
 - **Owner research decision:** higher-frequency swing registration vs low-frequency/longer history vs pause. No new trials until decided (DSR count is now 243).

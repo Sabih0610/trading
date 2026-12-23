@@ -18,9 +18,11 @@ from rich.table import Table
 from tb import __version__
 from tb.core.config import Settings, features_enabled, load_settings, repo_root
 from tb.core.logging import configure_cli_logging
+from tb.jobs.bot import app as bot_app
 
 app = typer.Typer(no_args_is_help=True, help="Trading Bot research and operations CLI.")
 console = Console()
+app.add_typer(bot_app, name="bot")
 
 
 @app.callback()

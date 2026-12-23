@@ -1,6 +1,6 @@
 ---
 name: trading-bot-rules
-description: Project rules for the Shariah-compliant XAUT/BTC/ETH/SOL spot and AAOIFI-screened US stock trading system in "E:\trading bot". Use this skill for ANY work in this repository — writing or reviewing code, strategies, backtests, ML models, data pipelines, agents, dashboards, or trading logic — and whenever another skill (Binance, backtesting, quant, news) is used here, so its suggestions are filtered through these rules. Trigger even if the user does not mention the rules explicitly.
+description: Project rules for the Shariah-compliant XAUT/BTC/ETH/SOL spot and AAOIFI-screened US stock trading system in the "trading bot" repository (currently F:\trading bot). Use this skill for ANY work in this repository — writing or reviewing code, strategies, backtests, ML models, data pipelines, agents, dashboards, or trading logic — and whenever another skill (Binance, backtesting, quant, news) is used here, so its suggestions are filtered through these rules. Trigger even if the user does not mention the rules explicitly.
 ---
 
 # Trading bot project rules

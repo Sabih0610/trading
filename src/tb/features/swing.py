@@ -6,7 +6,7 @@ import math
 from collections import deque
 from datetime import UTC, datetime, timedelta
 from statistics import fmean, stdev
-from typing import Any
+from typing import Any, ClassVar
 
 from tb.core.holdout import require_unsealed
 
@@ -55,6 +55,11 @@ def feature_parameters() -> dict[str, object]:
 class SwingFeatures:
     """Bounded state; incomplete bars are refused and pivots appear after three later bars."""
 
+    # Research refuses the 2025+ final holdout. Only the live trading subclass in
+    # tb.execution.live_signals (owner direction D-0067) sets this to None, for in-memory
+    # live decisions that are never written to the research data root.
+    _holdout: ClassVar[datetime | None] = _HOLDOUT
+
     def __init__(self, timeframe: timedelta) -> None:
         if timeframe not in (timedelta(days=1), timedelta(weeks=1)):
             raise ValueError("Swing features require daily or weekly bars")
@@ -87,11 +92,11 @@ class SwingFeatures:
         if (
             not isinstance(stamp, datetime)
             or stamp.utcoffset() != timedelta(0)
-            or stamp >= _HOLDOUT
+            or (self._holdout is not None and stamp >= self._holdout)
             or not isinstance(end, datetime)
             or end.utcoffset() != timedelta(0)
             or end != stamp + self.timeframe
-            or end > _HOLDOUT
+            or (self._holdout is not None and end > self._holdout)
             or bar.get("complete") is not True
             or type(calendar_contiguous) is not bool
         ):

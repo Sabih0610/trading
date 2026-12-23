@@ -7,7 +7,7 @@ P03 stores permitted economic-calendar payloads and headline metadata in immutab
 From the repository root:
 
 ```powershell
-Set-Location -LiteralPath "E:\trading bot"
+Set-Location -LiteralPath "F:\trading bot"  # adjust if your checkout lives elsewhere
 pwsh -NoProfile -File .\scripts\download-calendar.ps1 `
   -Sources bls,ecb,finance_calendar `
   -From 2020-10-01 `

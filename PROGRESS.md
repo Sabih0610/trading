@@ -1,3 +1,31 @@
+# Trading bot built — 2026-12-06
+
+Owner direction: "complete it, not just keep testing it" (D-0066, D-0067). Branch `claude/live-trading-bot`.
+
+- **Execution layer** (`src/tb/execution/`): paper broker at real Binance public prices (no keys), Binance Spot Testnet adapter (the only order code), live real-money path locked behind a go-live gate (config switch + signed file + live keys + 30 recorded paper/Testnet days).
+- **Engine**: the frozen swing rotation trial 9 rules from the backtest, RiskManager sizing, resting venue stop plus backup stop, 3-ATR trailing, trend exit, 10-day cap, circuit breaker every minute, write-ahead orders (no double buys after a crash or timeout), reconciliation, kill switch, one bot per mode.
+- **Ops**: `tb bot run/status/trades/kill/resume/go-live-template`, scheduled-task scripts, read-only dashboard page, optional Telegram alerts. How-to: [trading bot](docs/how-to/trading-bot.md).
+- First real paper tick on 2026-12-06: all four assets in a weekly downtrend, no entry.
+
+Still true: no strategy has passed; the bot collects forward evidence. Real money is not enabled.
+
+# Stage 0 housekeeping complete — 2026-12-06
+
+A full project analysis ([report](reports/reviews/full-project-analysis-2026-12-06.md)) and Stage 0 housekeeping after the drive move (E:/D: → F:) are done on branch `claude/full-analysis-2026-12`.
+
+**Since the last update (2026-11-04):** MASTER-2026-12 (P11m multi-day holding ≤ 10 days, P11n daily/weekly bars, P11o chart signals, P11p swing Stage 3b: **insufficient evidence**; 243 trials counted). The owner approved AAOIFI-screened US stocks on an IBKR cash account (2026-11-08). P12a built the SEC filings pipeline and point-in-time AAOIFI screen inputs, P12b the US cost/T+1/purification model, P12d a draft stock pre-registration (not registered), and P12e the CFTC gold positioning data (study not registered).
+
+**Stage 0 (2026-12-06):**
+- One private data root `F:\trading-data`, backup `C:\trading-data-backup` (12,365 files, hash-verified). See [private data root](docs/how-to/private-data-root.md).
+- 11 obsolete worktrees removed; `F:\trading-p11d` (sealed collector) relinked; `.venv`s and the pre-commit hook re-synced; git `safe.directory` set; PowerShell 7 installed.
+- The P11p runner no longer hard-codes `E:`; it takes `--data-root`.
+- Sealed XAUT recorder restarted 2026-12-06 15:34 UTC (gap 2026-11-13 → 2026-12-06, never back-filled). The boot trigger needs an administrator: run `scripts/admin/stage0-admin.ps1` once.
+
+No strategy has passed. No execution code exists. Paper, Testnet, orders and P14 remain unauthorized.
+Next: Stage 1 correctness fixes and the owner's research decision ([analysis §6–§8](reports/reviews/full-project-analysis-2026-12-06.md)).
+
+## Historical progress snapshots (before 2026-12-06)
+
 # MASTER 2026-11 — authorized engineering complete
 
 Completed 2026-11-04 18:55 UTC after Claude approved/merged every implementation track and final living integration on main `6848cc3`. The final [MASTER status](reports/phases/MASTER-2026-11-status.md) and empty ready marker are published for final documentary review. Autonomous continuation ends after this publication.

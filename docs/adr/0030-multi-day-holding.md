@@ -1,5 +1,7 @@
 # ADR 0030: bounded multi-day holding with daily marked equity
 
+> Status update 2026-12-06: **accepted**. Claude approved P11m and it was merged as `1544af3` (see `reports/phases/MASTER-2026-12-status.md`).
+
 Date2026-11-05. Status: proposed for Claude review under the owner's approved holding-rule change. Every other numeric risk limit and execution permission remains unchanged. This component is fixture/research software; it does not start operational paper or orders.
 
 ## Decision

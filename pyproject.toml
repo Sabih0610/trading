@@ -50,6 +50,8 @@ exclude = [
     ".venv",
     "data",
     "mlruns",
+    # Exact copy of the notebook that ran on Kaggle (D-0071); kept unformatted so it matches the run.
+    "reports/research/kronos-kaggle",
     "trading-bot-dev-kit",
 ]
 

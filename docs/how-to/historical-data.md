@@ -7,7 +7,7 @@ The P02 downloader stores public, read-only market history in immutable Bronze P
 From the repository root, install the locked environment:
 
 ```powershell
-Set-Location -LiteralPath "E:\trading bot"
+Set-Location -LiteralPath "F:\trading bot"  # adjust if your checkout lives elsewhere
 uv sync --locked
 ```
 

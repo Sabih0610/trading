@@ -298,3 +298,35 @@ def test_swing_low_above_price_cancels_entry_instead_of_crashing() -> None:
         embargo=False,
     )
     assert res.evidence.trades == ()
+
+
+def test_runner_cli_requires_explicit_data_root(monkeypatch: pytest.MonkeyPatch) -> None:
+    import tb.backtest.swing_stage3 as runner
+
+    monkeypatch.setattr("sys.argv", ["swing_stage3"])
+    with pytest.raises(SystemExit) as exc:
+        runner.main()
+    assert exc.value.code == 2
+
+
+def test_runner_cli_still_refuses_rerun_under_given_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import tb.backtest.swing_stage3 as runner
+
+    out = tmp_path / "work" / "stage3" / "P11p" / "registered-27-v1"
+    out.mkdir(parents=True)
+    (out / "results.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr("sys.argv", ["swing_stage3", "--data-root", str(tmp_path)])
+    with pytest.raises(ResearchRefused):
+        runner.main()
+
+
+def test_runner_source_has_no_drive_letters_or_sibling_checkouts() -> None:
+    import re
+
+    import tb.backtest.swing_stage3 as runner
+
+    source = Path(runner.__file__).read_text(encoding="utf-8")
+    assert not re.search(r"\b[A-Z]:[\/]", source)
+    assert "trading-p11" not in source

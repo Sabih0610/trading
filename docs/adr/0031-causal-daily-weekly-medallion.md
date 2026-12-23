@@ -1,5 +1,7 @@
 # ADR 0031: separate causal daily/weekly medallion
 
+> Status update 2026-12-06: **accepted**. Claude approved P11n and it was merged as `37e94da` (see `reports/phases/MASTER-2026-12-status.md`).
+
 Date: 2026-11-05. Status: proposed for Claude review under owner-authorized P11n.
 
 Build daily/weekly derivatives from the three existing approved Silver datasets.

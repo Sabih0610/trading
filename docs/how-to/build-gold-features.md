@@ -10,7 +10,7 @@ Unavailable licensed macro and historical order-book inputs remain null with ava
 From the repository root in PowerShell 7:
 
 ```powershell
-Set-Location -LiteralPath "E:\trading bot"
+Set-Location -LiteralPath "F:\trading bot"  # adjust if your checkout lives elsewhere
 $uvExecutable = Get-ChildItem -LiteralPath "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Filter uv.exe -Recurse | Select-Object -First 1 -ExpandProperty FullName
 $env:Path = "$(Split-Path -Parent $uvExecutable);$env:Path"
 & .\scripts\build-gold-features.ps1

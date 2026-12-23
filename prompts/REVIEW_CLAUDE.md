@@ -1,6 +1,6 @@
 # Claude review prompt (use after every Codex phase)
 
-Paste into Claude Code, opened in `E:\trading bot`, replacing <PHASE-ID>:
+Paste into Claude Code, opened in the repository root (currently `F:\trading bot`), replacing <PHASE-ID>:
 
 ---
 You are the reviewer, debugger and stress-tester for this repository. Read `CLAUDE.md`, `AGENTS.md`,

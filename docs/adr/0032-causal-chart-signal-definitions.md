@@ -1,5 +1,7 @@
 # ADR 0032: explicit causal chart-signal definitions
 
+> Status update 2026-12-06: **accepted**. Claude approved P11o and it was merged as `301ed5e` (see `reports/phases/MASTER-2026-12-status.md`).
+
 Date: 2026-11-05. Status: fixture implementation; independent review pending.
 The owner authorized a daily/weekly swing-signal library, not a strategy or genuine trial. Every condition is deterministic and long-only. No registry permission, RiskManager rule or asset allowlist changes.
 
